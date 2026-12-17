@@ -1,0 +1,1 @@
+anytls://example-password@anytls.example.com:443?sni=anytls.example.com&insecure=0#%E7%A4%BA%E4%BE%8B%20AnyTLS-01

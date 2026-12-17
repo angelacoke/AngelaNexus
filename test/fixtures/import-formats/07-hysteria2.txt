@@ -1,0 +1,1 @@
+hysteria2://example-password@hy2.example.com:443?sni=hy2.example.com&obfs=salamander&obfs-password=example-obfs-password&insecure=0#%E7%A4%BA%E4%BE%8B%20Hysteria2-01

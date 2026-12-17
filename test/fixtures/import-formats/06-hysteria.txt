@@ -1,0 +1,1 @@
+hysteria://hysteria.example.com:443?auth=example-password&peer=hysteria.example.com&upmbps=50&downmbps=100&insecure=0&alpn=h3#%E7%A4%BA%E4%BE%8B%20Hysteria-01

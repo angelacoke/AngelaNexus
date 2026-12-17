@@ -1,0 +1,30 @@
+mixed-port: 7890
+mode: rule
+proxies:
+  - name: "🇯🇵 示例 Clash SS-01"
+    type: ss
+    server: clash-ss.example.com
+    port: 8388
+    cipher: aes-256-gcm
+    password: example-password
+    udp: true
+  - name: "示例 Clash VLESS-01"
+    type: vless
+    server: clash-vless.example.com
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000002
+    network: tcp
+    tls: true
+    servername: www.example.com
+    client-fingerprint: chrome
+    flow: xtls-rprx-vision
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      short-id: "0123456789abcdef"
+    x-example-unknown-field: keep-me-visible
+proxy-groups:
+  - name: 示例选择组
+    type: select
+    proxies: ["🇯🇵 示例 Clash SS-01", "示例 Clash VLESS-01"]
+rules:
+  - MATCH,示例选择组
