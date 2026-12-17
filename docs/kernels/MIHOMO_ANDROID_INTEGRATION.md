@@ -81,7 +81,7 @@ Native package tests observe the completion channel and serialize competing life
 
 ## Packaging and distribution gates
 
-The dedicated `android-native-package` workflow is separate and follows native builds on `main`. Its distribution gate currently remains blocked pending license, provenance and naming review; do not bypass it to obtain a green build. The application is Apache-2.0 and the embedded Mihomo artifact is declared GPL-3.0, requiring an approved distribution model.
+The dedicated `android-native-package` workflow is separate and follows native builds on `main`. Its distribution gate currently remains blocked pending provenance and naming review; do not bypass it to obtain a green build. The application is GPL-3.0 and the embedded Mihomo artifact is declared GPL-3.0, requiring an approved distribution model.
 
 Before copying any library, the packaging verifier must check all three ABI artifacts and provenance against the checked-out bridge/lifecycle/library-entry source and both the Kotlin and compliance hash contracts. Missing, mixed, tampered or unreviewed artifacts fail closed. Hash/provenance checks are consistency checks, not a replacement for trusted build provenance or legal approval.
 
