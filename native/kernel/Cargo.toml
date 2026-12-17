@@ -20,6 +20,7 @@ members = [
     "crates/meow-cli",
     "crates/nexus-rule-match",
     "crates/nexus-script",
+    "crates/nexus-pipeline",
 ]
 
 [profile.release]
@@ -395,6 +396,10 @@ nexus-rule-match = { path = "crates/nexus-rule-match", version = "0.31.3" }
 # crates/nexus-script/README.md). Runs the bundled HiClash override
 # script in a sandboxed QuickJS runtime at config-import time.
 nexus-script = { path = "crates/nexus-script", version = "0.31.3" }
+# Nexus-owned import-pipeline shadow mode (GPL-3.0-only): managed-script
+# transform + nexus-rule-match vs meow-rules differential over one config.
+# Reports disagreements; routes nothing until the shadow gate passes.
+nexus-pipeline = { path = "crates/nexus-pipeline", version = "0.31.3" }
 
 # JavaScript engine for nexus-script: QuickJS via rquickjs, default
 # features only (`std`). The `loader`/`dyn-load` features stay off so
