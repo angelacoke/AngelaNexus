@@ -146,3 +146,124 @@ fn no_rules_is_explicit() {
     assert_eq!(report.rule_engine, RuleEngineStage::NoRules);
     assert_eq!(report.rule_count, 0);
 }
+
+#[test]
+fn empty_probe_set_never_passes_gate() {
+    // A valid rule set with zero probes reaches Compared with no
+    // disagreements, but nothing was evaluated: gate stays closed.
+    let options = ShadowOptions {
+        managed_script: false,
+        ..Default::default()
+    };
+    let report = run_shadow(PLAIN, &[], &options).expect("shadow run");
+    assert_eq!(report.rule_engine, RuleEngineStage::Compared);
+    assert_eq!(report.probes, 0);
+    assert!(report.disagreements.is_empty());
+    assert!(!report.gate_passed());
+}
+
+#[test]
+fn supplied_provider_is_compared_on_both_engines() {
+    // Host-supplied RULE-SET provider: the Nexus engine loads it
+    // from load_options, and the legacy parser must receive the
+    // equivalent set instead of rejecting the line as unknown
+    // (which used to surface as Invalid and block the comparison).
+    use nexus_rule_match::{LoadOptions, ProviderBehavior, ProviderSpec};
+    let config = r#"
+proxies: []
+rules:
+  - RULE-SET,supplied,PROXY
+  - MATCH,DIRECT
+"#;
+    let options = ShadowOptions {
+        managed_script: false,
+        load_options: LoadOptions {
+            providers: vec![(
+                "supplied".to_string(),
+                ProviderSpec {
+                    behavior: ProviderBehavior::Domain,
+                    payload: vec!["+.example.com".to_string()],
+                },
+            )],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let probes = vec![probe("www.example.com"), probe("other.example.net")];
+    let report = run_shadow(config, &probes, &options).expect("shadow run");
+    assert_eq!(report.rule_engine, RuleEngineStage::Compared);
+    assert_eq!(report.agreements, 2);
+    assert!(report.disagreements.is_empty());
+    assert!(report.gate_passed());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn uid_zero_probe_surfaces_engine_disagreement() {
+    // UID,0 with a uid-0 probe is a known deliberate divergence:
+    // Nexus (mihomo semantics) never matches UID,0, legacy
+    // meow-rules matches Some(0). The probe must carry the UID
+    // through to both engines so the shadow run reports the
+    // disagreement instead of hiding it behind a default.
+    let config = r#"
+proxies: []
+rules:
+  - UID,0,PROXY
+  - UID,1000,DIRECT
+  - MATCH,REJECT
+"#;
+    let options = ShadowOptions {
+        managed_script: false,
+        ..Default::default()
+    };
+    let probes = vec![
+        Probe {
+            uid: Some(0),
+            ..probe("www.example.com")
+        },
+        Probe {
+            uid: Some(1000),
+            ..probe("www.example.com")
+        },
+        probe("www.example.com"),
+    ];
+    let report = run_shadow(config, &probes, &options).expect("shadow run");
+    assert_eq!(report.rule_engine, RuleEngineStage::Compared);
+    assert_eq!(report.agreements, 2, "uid 1000 and unknown uid agree");
+    assert_eq!(report.disagreements.len(), 1);
+    let d = &report.disagreements[0];
+    assert_eq!(d.probe_index, 0);
+    assert_eq!(d.legacy, Some((0, "PROXY".to_string())));
+    assert_eq!(d.nexus, Some((2, "REJECT".to_string())));
+    assert!(!report.gate_passed());
+}
+
+#[test]
+fn non_string_rule_entry_is_invalid_not_dropped() {
+    // A non-string entry in rules: must not be silently filtered
+    // (both engines would then compare a subset and could pass).
+    let config = r#"
+proxies: []
+rules:
+  - DOMAIN-SUFFIX,example.com,DIRECT
+  - 42
+  - MATCH,PROXY
+"#;
+    let options = ShadowOptions {
+        managed_script: false,
+        ..Default::default()
+    };
+    let report = run_shadow(config, &[probe("www.example.com")], &options).expect("shadow run");
+    match &report.rule_engine {
+        RuleEngineStage::Invalid { reason } => {
+            assert!(
+                reason.contains("rules[1]"),
+                "reason names the entry: {reason}"
+            );
+        }
+        other => panic!("expected Invalid, got {other:?}"),
+    }
+    assert_eq!(report.rule_count, 3);
+    assert_eq!(report.agreements, 0);
+    assert!(!report.gate_passed());
+}

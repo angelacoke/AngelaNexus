@@ -31,10 +31,11 @@
 //! filesystem.
 
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use meow_common::{Metadata, Network, Rule, RuleMatchHelper};
 use nexus_rule_match::adapter::{ConnMeta, KernelRuleEngine};
-use nexus_rule_match::{LoadErrorKind, LoadOptions};
+use nexus_rule_match::{LoadErrorKind, LoadOptions, ProviderBehavior};
 use nexus_script::{ScriptEngine, ScriptError};
 use serde_json::Value;
 
@@ -48,6 +49,13 @@ pub struct Probe {
     pub src_port: u16,
     pub process: String,
     pub udp: bool,
+    /// Originating process UID; `None` when unknown (never matches
+    /// a UID rule on either engine). `Some(0)` is a real probe
+    /// value: the engines deliberately differ on `UID,0` (Nexus
+    /// follows mihomo — never matches; legacy meow-rules matches
+    /// `Some(0)`), and the shadow run must be able to surface
+    /// that disagreement instead of hiding it behind a default.
+    pub uid: Option<u32>,
 }
 
 /// Shadow-run switches. Defaults mirror the intended production
@@ -131,10 +139,14 @@ pub struct ShadowReport {
 }
 
 impl ShadowReport {
-    /// Shadow gate verdict: the Nexus engine loaded and every
-    /// probe agreed with the legacy engine.
+    /// Shadow gate verdict: the Nexus engine loaded, at least one
+    /// probe actually ran, and every probe agreed with the legacy
+    /// engine. An empty probe set proves nothing, so the gate
+    /// stays closed when no probes were run.
     pub fn gate_passed(&self) -> bool {
-        matches!(self.rule_engine, RuleEngineStage::Compared) && self.disagreements.is_empty()
+        self.probes > 0
+            && matches!(self.rule_engine, RuleEngineStage::Compared)
+            && self.disagreements.is_empty()
     }
 }
 
@@ -156,14 +168,58 @@ fn count(config: &Value, key: &str) -> usize {
     }
 }
 
-fn rule_lines(config: &Value) -> Vec<String> {
+/// Extract the `rules:` lines. A present-but-malformed `rules`
+/// value — not an array, or an array with a non-string entry — is
+/// an error, never silently filtered: dropping an entry would let
+/// both engines compare a subset of the input and pass the gate
+/// without checking the full rule set. The error carries the
+/// entry count when known so the report stays accurate.
+fn rule_lines(config: &Value) -> Result<Vec<String>, (usize, String)> {
     match config.get("rules") {
-        Some(Value::Array(a)) => a
-            .iter()
-            .filter_map(|v| v.as_str().map(str::to_string))
-            .collect(),
-        _ => Vec::new(),
+        None => Ok(Vec::new()),
+        Some(Value::Array(a)) => {
+            let mut lines = Vec::with_capacity(a.len());
+            for (i, v) in a.iter().enumerate() {
+                match v.as_str() {
+                    Some(line) => lines.push(line.to_string()),
+                    None => {
+                        return Err((
+                            a.len(),
+                            format!("rules[{i}] is not a string; rule entries must be strings"),
+                        ));
+                    }
+                }
+            }
+            Ok(lines)
+        }
+        Some(_) => Err((0, "rules is not an array".to_string())),
     }
+}
+
+/// Build the legacy engine's provider scope from the same
+/// host-supplied providers the Nexus engine loads, so a top-level
+/// `RULE-SET` referencing a supplied provider is compared
+/// equivalently on both sides instead of the legacy parser
+/// rejecting it as unknown. First definition of a name wins,
+/// mirroring the Nexus engine's provider lookup.
+fn legacy_rule_sets(
+    options: &ShadowOptions,
+    ctx: &meow_rules::ParserContext,
+) -> meow_rules::RuleSets {
+    let mut sets = meow_rules::RuleSets::new();
+    for (name, spec) in &options.load_options.providers {
+        let behavior = match spec.behavior {
+            ProviderBehavior::Domain => meow_rules::RuleSetBehavior::Domain,
+            ProviderBehavior::IpCidr => meow_rules::RuleSetBehavior::IpCidr,
+            ProviderBehavior::Classical => meow_rules::RuleSetBehavior::Classical,
+        };
+        sets.entry(name.clone()).or_insert_with(|| {
+            let set: Arc<dyn meow_rules::RuleSet> =
+                Arc::from(meow_rules::build_rule_set(behavior, &spec.payload, ctx));
+            set
+        });
+    }
+    sets
 }
 
 /// Run one shadow pass over `config_yaml`.
@@ -198,16 +254,23 @@ pub fn run_shadow(
         ScriptStage::Skipped
     };
 
-    let lines = rule_lines(&config);
+    let (lines, malformed) = match rule_lines(&config) {
+        Ok(lines) => (lines, None),
+        Err((count, reason)) => (Vec::new(), Some((count, reason))),
+    };
     let mut report = ShadowReport {
         script: script_stage,
         rule_engine: RuleEngineStage::NoRules,
-        rule_count: lines.len(),
+        rule_count: malformed.as_ref().map_or(lines.len(), |(count, _)| *count),
         probes: probes.len(),
         agreements: 0,
         disagreements: Vec::new(),
         warnings: Vec::new(),
     };
+    if let Some((_, reason)) = malformed {
+        report.rule_engine = RuleEngineStage::Invalid { reason };
+        return Ok(report);
+    }
     if lines.is_empty() {
         return Ok(report);
     }
@@ -234,9 +297,10 @@ pub fn run_shadow(
     report.warnings = nexus_engine.warnings().to_vec();
 
     let ctx = meow_rules::ParserContext::default();
+    let rule_sets = legacy_rule_sets(options, &ctx);
     let mut legacy_rules: Vec<Box<dyn Rule>> = Vec::with_capacity(lines.len());
     for line in &lines {
-        match meow_rules::parse_rule(line, &ctx) {
+        match meow_rules::parse_rule_with_rule_sets(line, &ctx, &rule_sets) {
             Ok(rule) => legacy_rules.push(rule),
             Err(e) => {
                 report.rule_engine = RuleEngineStage::Invalid {
@@ -262,6 +326,7 @@ pub fn run_shadow(
             dst_port: probe.dst_port,
             src_port: probe.src_port,
             process: probe.process.as_str().into(),
+            uid: probe.uid,
             ..Default::default()
         };
         let legacy = legacy_rules
@@ -278,6 +343,7 @@ pub fn run_shadow(
             src_port: probe.src_port,
             process: &probe.process,
             udp: probe.udp,
+            uid: probe.uid,
             ..Default::default()
         };
         let nexus = nexus_engine
