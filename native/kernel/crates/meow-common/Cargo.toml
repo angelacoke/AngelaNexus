@@ -1,0 +1,95 @@
+[package]
+name = "meow-common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Core traits and types (ProxyAdapter, Rule, Metadata) for the meow-rs proxy kernel."
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+futures = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+smol_str = { workspace = true }
+parking_lot = { workspace = true }
+serde_json = { workspace = true }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+bytes = { workspace = true }
+tracing = { workspace = true }
+httparse = { workspace = true }
+ipnet = { workspace = true }
+subtle = { workspace = true }
+# The logbook's database (ADR-0014), behind `logbook`, which the `minimal`
+# bundle leaves out (ADR-0007 binary-size caps). The SQLite comes bundled
+# (below) everywhere but iOS/tvOS, which link the system libsqlite3 the OS
+# already ships rather than grow the size-capped Network Extension.
+rusqlite = { version = "0.41", default-features = false, features = [
+    "fallible_uint",
+], optional = true }
+# Pinned exactly, as in meow-proxy: one embedded public-suffix list.
+psl = { workspace = true, optional = true }
+
+[features]
+# Persistent logbook (`meow_common::logbook`, ADR-0014). Off, the logbook
+# API stays and records nothing.
+logbook = ["dep:rusqlite"]
+# Persistent per-day traffic by host, policy and interface
+# (`meow_common::traffic_ledger`). Shares the logbook's SQLite; `psl`
+# reduces hosts to registrable domains. Off, the API stays and records
+# nothing.
+traffic-ledger = ["dep:rusqlite", "dep:psl"]
+
+[target.'cfg(not(any(target_os = "ios", target_os = "tvos")))'.dependencies]
+rusqlite = { version = "0.41", default-features = false, features = [
+    "bundled",
+], optional = true }
+
+# fs_util's dead-pid scratch sweep uses `kill(pid, 0)`; the per-OS entries
+# below keep libc on their platforms for other modules.
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+socket2 = { workspace = true }
+libc = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }
+socket2 = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libproc = "0.14"
+libc = { workspace = true }
+# outbound_iface: `IP_BOUND_IF` / `IPV6_BOUND_IF` (#375).
+socket2 = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# outbound_iface: `IP_UNICAST_IF` / `IPV6_UNICAST_IF` need raw `setsockopt`
+# (WinSock) and the alias → LUID → index conversion (Ndis) (#375).
+socket2 = { workspace = true }
+windows-sys = { workspace = true, features = [
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_Threading",
+    "Win32_Foundation",
+] }
+
+# Unix-only dev deps used by socket_protect's `#[cfg(all(test, unix))]` tests:
+# they exercise the protector hook against real loopback sockets on the CI
+# host instead of waiting for an Android emulator.
+[target.'cfg(unix)'.dev-dependencies]
+socket2 = { workspace = true }
+libc = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "net"] }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
