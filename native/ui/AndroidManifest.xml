@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 独立界面原型清单：正式打包时与 native/android 的清单合并，
-     VPN 服务声明在那边，本文件只声明 NativeActivity 界面入口。 -->
+<!-- 独立界面原型清单：仅供 native/ui 单独打包验证。
+     切勿直接合并进 native/android：那边的 Gradle 应用尚未打包
+     libangelanexus_ui.so，直接合并会多出一个打不开的启动器。
+     正式集成须先把 .so 打进 APK 并把既有启动器路由到
+     NativeActivity，再删除本文件的 LAUNCHER 声明。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.angelanexus"
     android:versionCode="1"

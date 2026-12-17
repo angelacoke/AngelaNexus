@@ -49,8 +49,12 @@ cargo build --release --target aarch64-linux-android
 
 The resulting `libangelanexus_ui.so` loads via
 `android.app.NativeActivity`; `android_main` lives in `src/lib.rs`.
-When packaging the APK, merge this directory's `AndroidManifest.xml`
-with the one in `native/android` (the VPN service is declared there).
+Do **not** merge this directory's `AndroidManifest.xml` into
+`native/android` as-is: that Gradle app does not package
+`libangelanexus_ui.so` yet, so merging would add a second launcher
+that cannot load. Integration must first bundle the `.so` into the
+APK and route the existing launcher to `NativeActivity`; only then
+drop the standalone LAUNCHER declaration here.
 
 Offline builds: the only dependencies are `slint` / `slint-build` 1.19.
 On a networked machine run `cargo vendor`, write the printed

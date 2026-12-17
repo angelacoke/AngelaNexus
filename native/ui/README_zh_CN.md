@@ -22,7 +22,7 @@ native/ui/
 ├── ui/main.slint       # 四页 + 子页 + 主题
 ├── assets/icon.svg     # 舵轮图标源图
 ├── res/                # Android 启动图标
-└── AndroidManifest.xml # 独立界面原型清单（正式打包与 native/android 合并）
+└── AndroidManifest.xml # 独立界面原型清单（切勿直接合并进 native/android，见下）
 ```
 
 ## 构建
@@ -43,8 +43,11 @@ cargo build --release --target aarch64-linux-android
 ```
 
 产物 `libangelanexus_ui.so` 以 `android.app.NativeActivity` 方式加载，
-`android_main` 在 `src/lib.rs`。打包 APK 时把本目录的
-`AndroidManifest.xml` 与 `native/android` 的清单合并（VPN 服务声明在那边）。
+`android_main` 在 `src/lib.rs`。切勿把本目录的 `AndroidManifest.xml`
+直接合并进 `native/android`：那边的 Gradle 应用尚未打包
+`libangelanexus_ui.so`，直接合并会多出一个打不开的启动器。正式集成须先把
+`.so` 打进 APK 并把既有启动器路由到 `NativeActivity`，再删除本目录清单的
+LAUNCHER 声明。
 
 离线构建：依赖只有 `slint` / `slint-build` 1.19。无网环境先在有网机器
 `cargo vendor` 生成 vendor 目录，再按其输出写 `.cargo/config.toml`
