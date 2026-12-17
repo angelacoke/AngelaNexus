@@ -1,0 +1,561 @@
+// AngelaNexus 定版界面（Slint）
+// 四页 + 底栏：首页 / 代理 / 订阅 / 设置
+// 十二生肖深色主题，默认猴 · 橄榄（theme-index = 8），只深色、无水印。
+// 本文件是界面骨架：所有开关与导入入口只维护本地状态并发出回调，
+// 尚未接内核 / 控制接口，见 ../README.md「未验项」。
+
+export struct ThemeItem { name: string, accent: color, bg: color }
+
+component Card inherits Rectangle {
+    in property <color> card-bg;
+    background: card-bg;
+    border-radius: 24px;
+    drop-shadow-blur: 28px;
+    drop-shadow-color: #00000088;
+    drop-shadow-offset-y: 10px;
+}
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <color> accent;
+    callback clicked;
+    height: 56px;
+    border-radius: 18px;
+    background: active ? accent.with-alpha(0.22) : transparent;
+    Text {
+        text: label;
+        color: active ? accent : #9a9a92;
+        font-size: 15px;
+        font-weight: active ? 700 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// 独立开关行：托管脚本与本地转换各用一份，状态互不影响。
+component ToggleRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <color> accent;
+    in-out property <bool> on;
+    callback toggled(bool);
+    height: 76px;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            Text { text: title; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+            Text { text: subtitle; color: #9a9a92; font-size: 13px; wrap: word-wrap; }
+        }
+        Rectangle { }
+        Rectangle {
+            width: 56px;
+            height: 32px;
+            y: 22px;
+            border-radius: 16px;
+            background: on ? accent : #3a3a34;
+            animate background { duration: 150ms; }
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                x: on ? 27px : 3px;
+                y: 3px;
+                border-radius: 13px;
+                background: #f2f2ec;
+                animate x { duration: 150ms; }
+            }
+            TouchArea {
+                clicked => {
+                    on = !on;
+                    root.toggled(on);
+                }
+            }
+        }
+    }
+}
+
+// 可点进入子页的行（右侧箭头）。
+component EntryRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> value;
+    in property <color> accent;
+    callback clicked;
+    height: 76px;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            Text { text: title; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+            Text { text: subtitle; color: #9a9a92; font-size: 13px; wrap: word-wrap; }
+        }
+        Rectangle { }
+        Text { text: value; color: accent; font-size: 14px; vertical-alignment: center; }
+        Text { text: "›"; color: #9a9a92; font-size: 22px; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component BackBar inherits Rectangle {
+    in property <string> title;
+    in property <color> accent;
+    callback back;
+    height: 48px;
+    HorizontalLayout {
+        spacing: 10px;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            background: accent.with-alpha(0.18);
+            Text {
+                text: "‹";
+                color: accent;
+                font-size: 26px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea { clicked => { root.back(); } }
+        }
+        Text {
+            text: title;
+            color: #f2f2ec;
+            font-size: 24px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Rectangle { }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "AngelaNexus";
+    preferred-width: 412px;
+    preferred-height: 915px;
+
+    in-out property <int> page: 0;
+    // 子页：0 无，1 托管脚本，2 本地转换，3 主题选择
+    in-out property <int> subpage: 0;
+    in-out property <int> theme-index: 8;
+    in-out property <bool> connected: false;
+    in-out property <bool> managed-script-on: false;
+    in-out property <bool> local-convert-on: true;
+    in-out property <string> import-url: "";
+    in-out property <int> selected-proxy: 0;
+
+    callback connect-clicked(bool);
+    callback import-subscription(string);
+    callback managed-script-toggled(bool);
+    callback local-convert-toggled(bool);
+    callback theme-changed(int);
+
+    property <[ThemeItem]> themes: [
+        { name: "鼠 · 雾蓝", accent: #93a9c0, bg: #0e1218 },
+        { name: "牛 · 泥灰", accent: #b3a189, bg: #131110 },
+        { name: "虎 · 锈橙", accent: #c08d64, bg: #161009 },
+        { name: "兔 · 雾粉", accent: #c6a3ab, bg: #150f12 },
+        { name: "龙 · 青灰", accent: #84aca2, bg: #0c1413 },
+        { name: "蛇 · 苔绿", accent: #9db088, bg: #10140d },
+        { name: "马 · 暖陶", accent: #c6916f, bg: #17100c },
+        { name: "羊 · 米灰", accent: #bfb096, bg: #14120e },
+        { name: "猴 · 橄榄", accent: #a8ab84, bg: #12130c },
+        { name: "鸡 · 麦黄", accent: #cbb27c, bg: #151106 },
+        { name: "狗 · 暖咖", accent: #b08f74, bg: #140f0d },
+        { name: "猪 · 藕荷", accent: #aba0ba, bg: #121017 },
+    ];
+    property <color> accent: themes[theme-index].accent;
+    property <color> bg: themes[theme-index].bg;
+    property <color> card: bg.mix(#ffffff, 0.07);
+    background: bg;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+
+        if subpage == 0: HorizontalLayout {
+            Text {
+                text: page == 0 ? "今晚去东京" : page == 1 ? "代理" : page == 2 ? "订阅" : "设置";
+                color: #f2f2ec;
+                font-size: 30px;
+                font-weight: 700;
+            }
+            Rectangle { }
+            Text {
+                text: themes[theme-index].name;
+                color: accent;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+        }
+
+        // ---------- 首页 ----------
+        if subpage == 0 && page == 0: VerticalLayout {
+            spacing: 16px;
+            Card {
+                card-bg: card;
+                height: 300px;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    Text { text: "航线"; color: accent; font-size: 14px; }
+                    Text { text: "东京 · 自动优选"; color: #f2f2ec; font-size: 26px; font-weight: 700; }
+                    Text { text: "延迟 42 ms    下载 12.4 MB/s"; color: #b8b8ae; font-size: 15px; }
+                    Rectangle {
+                        height: 110px;
+                        border-radius: 18px;
+                        background: bg.mix(accent, 0.14);
+                        Text {
+                            text: "·  ·   ·      ·\n   ·      ·  ·\n·     ───●───  ·";
+                            color: accent;
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 120px;
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        Text {
+                            text: connected ? "已连接" : "未连接";
+                            color: #f2f2ec;
+                            font-size: 22px;
+                            font-weight: 700;
+                        }
+                        Text { text: "规则模式"; color: #9a9a92; font-size: 14px; }
+                    }
+                    Rectangle { }
+                    Rectangle {
+                        width: 112px;
+                        height: 52px;
+                        y: 10px;
+                        border-radius: 26px;
+                        background: connected ? card.mix(accent, 0.25) : accent;
+                        Text {
+                            text: connected ? "断开" : "连接";
+                            color: connected ? accent : #14150f;
+                            font-size: 17px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            clicked => {
+                                connected = !connected;
+                                root.connect-clicked(connected);
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle { }
+        }
+
+        // ---------- 代理 ----------
+        if subpage == 0 && page == 1: VerticalLayout {
+            spacing: 12px;
+            for name[i] in ["自动优选", "东京 01", "新加坡 02", "洛杉矶 03"]: Card {
+                card-bg: i == selected-proxy ? card.mix(accent, 0.18) : card;
+                height: 76px;
+                HorizontalLayout {
+                    padding: 20px;
+                    Text { text: name; color: #f2f2ec; font-size: 18px; vertical-alignment: center; }
+                    Rectangle { }
+                    if i == selected-proxy: Text {
+                        text: "当前  ";
+                        color: accent;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                    Text { text: "42 ms"; color: accent; font-size: 15px; vertical-alignment: center; }
+                }
+                TouchArea { clicked => { selected-proxy = i; } }
+            }
+            Rectangle { }
+        }
+
+        // ---------- 订阅 ----------
+        if subpage == 0 && page == 2: VerticalLayout {
+            spacing: 12px;
+            Card {
+                card-bg: card;
+                height: 110px;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 8px;
+                    Text { text: "示例订阅"; color: #f2f2ec; font-size: 19px; font-weight: 700; }
+                    Text { text: "31 个节点"; color: #9a9a92; font-size: 14px; }
+                }
+            }
+            // 导入入口：粘贴订阅链接后导入（骨架，未接导入管线）
+            Card {
+                card-bg: card;
+                height: 150px;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: "导入订阅"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+                    Rectangle {
+                        height: 48px;
+                        border-radius: 14px;
+                        background: bg.mix(#ffffff, 0.05);
+                        border-width: 1px;
+                        border-color: accent.with-alpha(0.35);
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            if import-url == "": Text {
+                                text: "粘贴订阅链接";
+                                color: #6f6f66;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                            }
+                            TextInput {
+                                text <=> import-url;
+                                color: #f2f2ec;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                                single-line: true;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 48px;
+                        border-radius: 24px;
+                        background: import-url == "" ? #3a3a34 : accent;
+                        Text {
+                            text: "导入";
+                            color: import-url == "" ? #9a9a92 : #14150f;
+                            font-size: 16px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            clicked => {
+                                if (import-url != "") {
+                                    root.import-subscription(import-url);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // 托管脚本 / 本地转换：各是各的独立开关页，互不影响
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "托管脚本";
+                    subtitle: "覆写脚本改配置与分流";
+                    value: managed-script-on ? "开" : "关";
+                    accent: accent;
+                    clicked => { subpage = 1; }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "本地转换";
+                    subtitle: "其它格式转成 App 可用格式";
+                    value: local-convert-on ? "开" : "关";
+                    accent: accent;
+                    clicked => { subpage = 2; }
+                }
+            }
+            Rectangle { }
+        }
+
+        // ---------- 设置 ----------
+        if subpage == 0 && page == 3: VerticalLayout {
+            spacing: 12px;
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "主题";
+                    subtitle: "十二生肖深色";
+                    value: themes[theme-index].name;
+                    accent: accent;
+                    clicked => { subpage = 3; }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "托管脚本";
+                    subtitle: "覆写脚本改配置与分流";
+                    value: managed-script-on ? "开" : "关";
+                    accent: accent;
+                    clicked => { subpage = 1; }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "本地转换";
+                    subtitle: "其它格式转成 App 可用格式";
+                    value: local-convert-on ? "开" : "关";
+                    accent: accent;
+                    clicked => { subpage = 2; }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 76px;
+                EntryRow {
+                    title: "关于";
+                    subtitle: "AngelaNexus · 开源";
+                    value: "";
+                    accent: accent;
+                    clicked => { }
+                }
+            }
+            Rectangle { }
+        }
+
+        // ---------- 子页：托管脚本（独立开关页） ----------
+        if subpage == 1: VerticalLayout {
+            spacing: 12px;
+            BackBar { title: "托管脚本"; accent: accent; back => { subpage = 0; } }
+            Card {
+                card-bg: card;
+                height: 76px;
+                ToggleRow {
+                    title: "启用托管脚本";
+                    subtitle: "覆写脚本改配置与分流";
+                    accent: accent;
+                    on <=> managed-script-on;
+                    toggled(v) => { root.managed-script-toggled(v); }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 110px;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 8px;
+                    Text { text: "脚本列表"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+                    Text {
+                        text: managed-script-on ? "暂无脚本，添加后在此管理" : "开启后可添加覆写脚本";
+                        color: #9a9a92;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Text {
+                text: "托管脚本只管覆写与分流，与本地转换互不影响。";
+                color: #9a9a92;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            Rectangle { }
+        }
+
+        // ---------- 子页：本地转换（独立开关页） ----------
+        if subpage == 2: VerticalLayout {
+            spacing: 12px;
+            BackBar { title: "本地转换"; accent: accent; back => { subpage = 0; } }
+            Card {
+                card-bg: card;
+                height: 76px;
+                ToggleRow {
+                    title: "启用本地转换";
+                    subtitle: "导入时在本机转换格式";
+                    accent: accent;
+                    on <=> local-convert-on;
+                    toggled(v) => { root.local-convert-toggled(v); }
+                }
+            }
+            Card {
+                card-bg: card;
+                height: 150px;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 8px;
+                    Text { text: "支持格式"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+                    Text {
+                        text: "把其它格式的订阅与节点转成 App 可用格式，转换全在本机完成，不经任何服务器。";
+                        color: #9a9a92;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Text {
+                text: "本地转换只管格式转换，与托管脚本互不影响。";
+                color: #9a9a92;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            Rectangle { }
+        }
+
+        // ---------- 子页：主题选择 ----------
+        if subpage == 3: VerticalLayout {
+            spacing: 12px;
+            BackBar { title: "主题"; accent: accent; back => { subpage = 0; } }
+            Text { text: "十二生肖深色（点选切换）"; color: #b8b8ae; font-size: 15px; }
+            for row in [0, 1, 2, 3]: HorizontalLayout {
+                spacing: 12px;
+                for col in [0, 1, 2]: Card {
+                    property <int> idx: row * 3 + col;
+                    card-bg: idx == theme-index ? card.mix(accent, 0.18) : card;
+                    height: 92px;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 13px;
+                            background: themes[idx].accent;
+                        }
+                        Text { text: themes[idx].name; color: #f2f2ec; font-size: 15px; }
+                        if idx == theme-index: Text { text: "当前"; color: accent; font-size: 12px; }
+                    }
+                    TouchArea {
+                        clicked => {
+                            theme-index = idx;
+                            root.theme-changed(idx);
+                        }
+                    }
+                }
+            }
+            Rectangle { }
+        }
+
+        // ---------- 底栏 ----------
+        Card {
+            card-bg: card;
+            height: 72px;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 6px;
+                NavItem { label: "首页"; active: page == 0; accent: accent; clicked => { page = 0; subpage = 0; } }
+                NavItem { label: "代理"; active: page == 1; accent: accent; clicked => { page = 1; subpage = 0; } }
+                NavItem { label: "订阅"; active: page == 2; accent: accent; clicked => { page = 2; subpage = 0; } }
+                NavItem { label: "设置"; active: page == 3; accent: accent; clicked => { page = 3; subpage = 0; } }
+            }
+        }
+    }
+}

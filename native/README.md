@@ -9,6 +9,7 @@ the platform-neutral JavaScript core.
 - iOS/macOS: Network Extension packet-tunnel lifecycle.
 - Windows: dynamic Wintun DLL loading boundary.
 - Linux: /dev/net/tun creation boundary.
+- UI: Slint final interface (home/proxy/subscription/settings, twelve zodiac dark themes) in `ui/`; see `ui/README.md` for build and not-yet-wired items.
 
 ## Scope
 
