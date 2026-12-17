@@ -36,7 +36,8 @@
 //! Each run uses a fresh runtime and context; no state survives between
 //! runs, and a runaway script cannot poison the next one.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -72,6 +73,11 @@ pub const MAX_SCRIPT_BYTES: usize = 8 * 1024 * 1024;
 
 /// Hard cap on the serialized input config size.
 pub const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
+
+/// Runs abandoned after a hard timeout (C builtin never polled the
+/// interrupt handler). Capped so repeated runaways cannot pile up threads.
+static ABANDONED_RUNS: AtomicUsize = AtomicUsize::new(0);
+const MAX_ABANDONED_RUNS: usize = 4;
 
 /// Why a script run failed. Every variant is terminal for that run: the
 /// engine never substitutes the input config or a partial result.
@@ -209,39 +215,46 @@ impl ScriptEngine {
             None => None,
         };
 
-        let runtime = Runtime::new().map_err(|e| ScriptError::Engine(format!("runtime: {e}")))?;
-        runtime.set_memory_limit(self.memory_limit);
-        runtime.set_max_stack_size(self.max_stack_size);
-
-        // The interrupt handler is QuickJS's only preemption hook: it is
-        // polled from the bytecode loop, so even `while (true) {}` stops.
-        // The flag distinguishes "we interrupted it" from a script that
-        // happened to throw near the deadline.
-        let timed_out = Arc::new(AtomicBool::new(false));
-        let deadline = Instant::now() + self.timeout;
-        let flag = Arc::clone(&timed_out);
-        runtime.set_interrupt_handler(Some(Box::new(move || {
-            if Instant::now() >= deadline {
-                flag.store(true, Ordering::SeqCst);
-                true
-            } else {
-                false
+        // Isolated execution: QuickJS polls the interrupt handler only from
+        // its bytecode loop; long C builtins (e.g. catastrophic RegExp
+        // backtracking) never poll it and would pin the caller past the
+        // timeout. Running on a worker thread lets the caller return
+        // Timeout at the deadline regardless; the abandoned run stays
+        // heap/stack capped and is counted (see MAX_ABANDONED_RUNS).
+        if ABANDONED_RUNS.load(Ordering::SeqCst) >= MAX_ABANDONED_RUNS {
+            return Err(ScriptError::Engine(
+                "too many abandoned script runs still executing".to_string(),
+            ));
+        }
+        let (tx, rx) = mpsc::channel::<Result<String, ScriptError>>();
+        let script_owned = script.to_string();
+        let (timeout, memory_limit, max_stack_size) =
+            (self.timeout, self.memory_limit, self.max_stack_size);
+        std::thread::spawn(move || {
+            let result = run_isolated(
+                &script_owned,
+                &input_json,
+                context_json.as_deref(),
+                timeout,
+                memory_limit,
+                max_stack_size,
+            );
+            if tx.send(result).is_err() {
+                ABANDONED_RUNS.fetch_sub(1, Ordering::SeqCst);
             }
-        })));
-
-        let context_obj =
-            Context::full(&runtime).map_err(|e| ScriptError::Engine(format!("context: {e}")))?;
-
-        let timeout = self.timeout;
-        let output_json = context_obj.with(|ctx| {
-            run_in_context(&ctx, script, &input_json, context_json.as_deref()).map_err(|err| {
-                if timed_out.load(Ordering::SeqCst) {
-                    ScriptError::Timeout(timeout)
-                } else {
-                    err.into_public(&ctx)
-                }
-            })
-        })?;
+        });
+        let output_json = match rx.recv_timeout(timeout + Duration::from_millis(250)) {
+            Ok(result) => result?,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                ABANDONED_RUNS.fetch_add(1, Ordering::SeqCst);
+                return Err(ScriptError::Timeout(timeout));
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(ScriptError::Engine(
+                    "script worker thread died".to_string(),
+                ));
+            }
+        };
 
         let output: Value = serde_json::from_str(&output_json)
             .map_err(|e| ScriptError::InvalidOutput(format!("result is not valid JSON: {e}")))?;
@@ -319,6 +332,42 @@ impl RunFailure {
     }
 }
 
+
+fn run_isolated(
+    script: &str,
+    input_json: &str,
+    context_json: Option<&str>,
+    timeout: Duration,
+    memory_limit: usize,
+    max_stack_size: usize,
+) -> Result<String, ScriptError> {
+    let runtime = Runtime::new().map_err(|e| ScriptError::Engine(format!("runtime: {e}")))?;
+    runtime.set_memory_limit(memory_limit);
+    runtime.set_max_stack_size(max_stack_size);
+    let timed_out = Arc::new(AtomicBool::new(false));
+    let deadline = Instant::now() + timeout;
+    let flag = Arc::clone(&timed_out);
+    runtime.set_interrupt_handler(Some(Box::new(move || {
+        if Instant::now() >= deadline {
+            flag.store(true, Ordering::SeqCst);
+            true
+        } else {
+            false
+        }
+    })));
+    let context_obj =
+        Context::full(&runtime).map_err(|e| ScriptError::Engine(format!("context: {e}")))?;
+    context_obj.with(|ctx| {
+        run_in_context(&ctx, script, input_json, context_json).map_err(|err| {
+            if timed_out.load(Ordering::SeqCst) {
+                ScriptError::Timeout(timeout)
+            } else {
+                err.into_public(&ctx)
+            }
+        })
+    })
+}
+
 /// Evaluate the script, verify `main`, then call it through the JSON
 /// bridge. Returns the `JSON.stringify` of the result.
 fn run_in_context(
@@ -351,6 +400,11 @@ fn run_in_context(
     let call = format!(
         "(function () {{\n\
            var result = main(JSON.parse({input_literal}), {context_arg});\n\
+           if (result !== null && (typeof result === 'object' ||\n\
+               typeof result === 'function') &&\n\
+               typeof result.then === 'function') {{\n\
+             throw new Error('main(config) must return a config object synchronously; async/Promise results are not supported');\n\
+           }}\n\
            if (result === undefined || result === null ||\n\
                typeof result !== 'object' || Array.isArray(result)) {{\n\
              throw new Error('main(config) must return a config object');\n\

@@ -317,3 +317,33 @@ fn invalid_input_is_rejected_before_running() {
         .unwrap_err();
     assert!(matches!(err, ScriptError::Yaml(_)), "{err}");
 }
+
+#[test]
+fn async_main_result_is_rejected() {
+    let engine = ScriptEngine::new();
+    for script in [
+        "async function main(config) { return { ok: true }; }",
+        "function main(config) { return Promise.resolve({ ok: true }); }",
+        "function main(config) { return { then: function () {} }; }",
+    ] {
+        let err = engine.run(script, &synthetic_config()).unwrap_err();
+        assert!(err.to_string().contains("synchronously"), "{script} -> {err}");
+    }
+}
+
+#[test]
+fn timeout_bounds_c_builtin_long_scan() {
+    // Catastrophic RegExp backtracking runs in C and never polls the
+    // QuickJS interrupt handler; thread isolation must still return
+    // Timeout promptly instead of pinning the caller.
+    let engine = ScriptEngine::new().with_timeout(Duration::from_millis(300));
+    let started = Instant::now();
+    let err = engine
+        .run(
+            "function main(config) { return { hit: /(a+)+$/.test('a'.repeat(40) + 'b') }; }",
+            &synthetic_config(),
+        )
+        .unwrap_err();
+    assert!(matches!(err, ScriptError::Timeout(_)), "got {err:?}");
+    assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+}
