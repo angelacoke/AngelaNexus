@@ -25,11 +25,11 @@ jobs:
           test -s docs/legal/LICENSE_POLICY.md
           test -s docs/legal/THIRD_PARTY_LICENSES.md
           test -s docs/legal/COPYRIGHT.md
-          grep -q "Apache License" LICENSE
-          grep -q "SPDX identifier: Apache-2.0" docs/legal/LICENSE_POLICY.md
+          grep -q "GNU GENERAL PUBLIC LICENSE" LICENSE
+          grep -q "SPDX identifier: GPL-3.0" docs/legal/LICENSE_POLICY.md
 
       - name: Verify package metadata
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'const p=require("./package.json"); if(p.license!=="Apache-2.0") process.exit(1);'
+          node -e 'const p=require("./package.json"); if(p.license!=="GPL-3.0") process.exit(1);'

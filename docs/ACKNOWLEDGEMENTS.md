@@ -28,19 +28,19 @@ AngelaNexus 的兼容性研究、接口设计和实现验证参考了以下公�
 
 - 项目：https://github.com/MetaCubeX/mihomo
 - 用途：代理内核兼容性研究与 Android 运行时验证参考。
-- 许可证：以对应版本随附的许可证、版权声明和 NOTICE 为准。
+- 许可证：GPL-3.0；具体以对应版本随附的许可证、版权声明和 NOTICE 为准。
 
 ### sing-box
 
 - 项目：https://github.com/SagerNet/sing-box
 - 用途：代理内核兼容性研究、配置规范与运行时能力参考。
-- 许可证：以对应版本随附的许可证、版权声明和 NOTICE 为准。
+- 许可证：GPL-3.0-or-later；具体以对应版本随附的许可证、版权声明和 NOTICE 为准。
 
-### Xray-core
+### Xray-core / REALITY
 
 - 项目：https://github.com/XTLS/Xray-core
 - 用途：代理内核兼容性研究、配置规范与运行时能力参考。
-- 许可证：以对应版本随附的许可证、版权声明和 NOTICE 为准。
+- 许可证：MPL-2.0，文件级许可证声明原样保留；具体以对应版本随附的许可证、版权声明和 NOTICE 为准。
 
 ### FlClash
 
@@ -51,7 +51,7 @@ AngelaNexus 的兼容性研究、接口设计和实现验证参考了以下公�
 
 ## 开源标准与许可证
 
-感谢 Apache Software Foundation 对 Apache License 2.0 的维护，以及整个开源社区对规范化许可证、版权声明和第三方归属实践的长期建设。
+感谢 Free Software Foundation 对 GNU General Public License 的维护、Apache Software Foundation 对 Apache License 2.0（AndroidX 等第三方组件采用）的维护，以及整个开源社区对规范化许可证、版权声明和第三方归属实践的长期建设。AngelaNexus 自有代码采用 GPL-3.0。
 
 AngelaNexus 自有代码的许可证政策见 [LICENSE](../LICENSE)、[LICENSE_POLICY.md](legal/LICENSE_POLICY.md) 和 [THIRD_PARTY_LICENSES.md](legal/THIRD_PARTY_LICENSES.md)。
 

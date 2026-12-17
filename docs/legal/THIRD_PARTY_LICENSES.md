@@ -7,6 +7,7 @@ This file records third-party components that have been positively identified fr
 | Component | Current evidence | License status | Notes |
 |---|---|---|---|
 | js-yaml | root package.json | MIT | Used by the JavaScript core dependency set. Exact transitive dependency inventory must be regenerated from the lockfile when a lockfile is added. |
+| esbuild | root package.json (devDependency) | MIT | Build-time tooling only; license as recorded in package-lock.json. |
 | AndroidX Activity Compose | native/android/app/build.gradle.kts | Apache-2.0 family | Android dependency. Exact resolved version is declared by the repository build file. |
 | AndroidX Compose UI | native/android/app/build.gradle.kts | Apache-2.0 family | Android dependency. Exact resolved version is declared through the Compose BOM. |
 | AndroidX Compose Material / Material3 | native/android/app/build.gradle.kts | Apache-2.0 family | Android dependency. Exact resolved versions are governed by the Compose BOM where applicable. |
@@ -14,7 +15,13 @@ This file records third-party components that have been positively identified fr
 
 ## Runtime kernels
 
-Mihomo, sing-box, and Xray are architectural targets described by the project documentation. At the time of this inventory, the repository does not contain a verified embedded production runtime for those kernels. Their licenses must therefore be recorded when source, binaries, or other redistributable artifacts are actually introduced.
+| Component | License | Notes |
+|---|---|---|
+| Mihomo | GPL-3.0 | Embedded/native runtime integration; see docs/upstream/MIHOMO_ANDROID_RUNTIME_COMPLIANCE.json for the pinned revision and distribution gate. |
+| sing-box | GPL-3.0-or-later | Runtime integration target; exact obligations recorded against the exact upstream revision actually distributed. |
+| Xray-core / REALITY | MPL-2.0 | File-level copyleft; file-level license declarations are preserved as-is when combined into a GPL-3.0 distribution. |
+
+AngelaNexus original source code is GPL-3.0 (see the repository-root LICENSE file). Third-party components above and in the dependency table retain their own licenses; inclusion in an AngelaNexus distribution does not relicense them. Exact license obligations for runtime kernels must be recorded against the exact upstream revision, source, binaries, or other redistributable artifacts actually introduced.
 
 ## Important limitation
 
@@ -22,6 +29,8 @@ This inventory is intentionally conservative. It does not claim that the entries
 
 ## Verification sources
 
-- Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- GNU General Public License v3.0: https://www.gnu.org/licenses/gpl-3.0.html
+- Mozilla Public License 2.0: https://www.mozilla.org/en-US/MPL/2.0/
+- Apache License 2.0 (AndroidX components): https://www.apache.org/licenses/LICENSE-2.0
 - js-yaml project license metadata: https://github.com/nodeca/js-yaml
 - AndroidX licensing information: https://developer.android.com/jetpack/androidx

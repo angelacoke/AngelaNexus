@@ -13,7 +13,7 @@
   "licenseReview": {
     "status": "approved",
     "reviewer": "Owner confirmation (Hellen), 2026-10-22",
-    "reason": "The native artifact is built from Mihomo and embedded into the Android application. The current application license is Apache-2.0. A release distribution model and license compatibility review must be completed before this artifact is distributed."
+    "reason": "The native artifact is built from Mihomo and embedded into the Android application. The application license is GPL-3.0, matching the embedded Mihomo artifact's declared GPL-3.0. A release distribution model and license compliance review (including corresponding-source and notice obligations) must be completed before this artifact is distributed."
   },
   "provenanceReview": {
     "status": "approved",

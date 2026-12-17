@@ -170,7 +170,7 @@ AAR / 库。仓库当前没有 Gradle Wrapper，不能直接运行 `./gradlew`�
 
 ## 许可
 
-AngelaNexus 原创代码计划采用 Apache License 2.0，除非具体文件另有更明确的许可声明。
+AngelaNexus 原创代码采用 GNU 通用公共许可证第 3 版（GPL-3.0），除非具体文件另有更明确的许可声明。
 
 第三方组件保留其各自的许可证和署名要求。
 
