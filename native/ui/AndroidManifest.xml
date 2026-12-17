@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 独立界面原型清单：正式打包时与 native/android 的清单合并，
+     VPN 服务声明在那边，本文件只声明 NativeActivity 界面入口。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.angelanexus"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
+    <application android:label="AngelaNexus"
+        android:icon="@drawable/ic_launcher"
+        android:hasCode="false"
+        android:extractNativeLibs="true">
+        <activity android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:configChanges="orientation|keyboardHidden|screenSize">
+            <meta-data android:name="android.app.lib_name" android:value="angelanexus_ui" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,39 @@
+[package]
+name = "angelanexus-ui"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "AngelaNexus 定版界面（Slint）：首页/代理/订阅/设置四页 + 十二生肖深色主题"
+
+[lib]
+name = "angelanexus_ui"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "backend-android-activity-06", "renderer-femtovg", "compat-1-18"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[package.metadata.android]
+package = "app.angelanexus"
+build_targets = ["aarch64-linux-android"]
+
+[[package.metadata.android.application.activity]]
+name = "android.app.NativeActivity"
+exported = true
+
+[[package.metadata.android.application.activity.meta_data]]
+name = "android.app.lib_name"
+value = "angelanexus_ui"
+
+[[package.metadata.android.application.activity.intent_filter]]
+actions = ["android.intent.action.MAIN"]
+categories = ["android.intent.category.LAUNCHER"]

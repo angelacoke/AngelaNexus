@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 舵轮图标矢量版，由 assets/icon.svg 转换（渐变简化为纯色）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:pathData="M0,0 H1024 V1024 H0 Z"
+        android:fillColor="#14150d" />
+    <path
+        android:pathData="M512,426 L512,144"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M474,126 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M586,469 L831,328"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M808,319 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M586,555 L831,696"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M808,705 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M512,598 L512,880"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M474,898 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M438,555 L193,696"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M140,705 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M438,469 L193,328"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="60"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M140,319 a38,38 0 1,0 76,0 a38,38 0 1,0 -76,0"
+        android:fillColor="#a8ab84" />
+    <path
+        android:pathData="M230,512 a282,282 0 1,0 564,0 a282,282 0 1,0 -564,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#a8ab84"
+        android:strokeWidth="76" />
+    <path
+        android:pathData="M420,512 a92,92 0 1,0 184,0 a92,92 0 1,0 -184,0"
+        android:fillColor="#14150d"
+        android:strokeColor="#d3d7ae"
+        android:strokeWidth="40" />
+    <path
+        android:pathData="M478,512 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0"
+        android:fillColor="#eef0d2" />
+</vector>
