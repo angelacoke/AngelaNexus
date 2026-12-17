@@ -63,10 +63,14 @@ On a networked machine run `cargo vendor`, write the printed
 
 ## Not yet verified / not yet wired
 
-- **Not connected to the kernel / control API**: the connect button,
-  proxy list, and latency figures are UI skeleton with sample data;
-  callbacks only record state changes (`src/lib.rs`) and drive no
-  real proxying.
+- **Connect button wired to the kernel control API (milestone 1)**:
+  `src/control.rs` spawns the unified kernel packaged in the APK as
+  `lib/arm64-v8a/libmeow.so` (meow-app minimal PIE), writes a synthetic
+  loopback-node config (no real subscription, no DIRECT in the proxy
+  group) into the app-private directory, and health-checks the loopback
+  REST controller (`/version`). Any failure returns the UI to
+  disconnected with a status line — fail-closed, no crash, no direct
+  fallback. Proxy list and latency figures remain sample data.
 - **Subscription import is not wired to the import pipeline**: the
   entry and callback exist; the link is neither stored nor logged.
   Real import (fetch, local conversion, storage) awaits control-layer
@@ -76,10 +80,13 @@ On a networked machine run `cargo vendor`, write the printed
   pipeline and do not persist across restarts.
 - **Theme selection does not persist**; restart returns to the
   Monkey · Olive default.
-- **No Android APK was rebuilt or device-tested in this change**:
-  the prototype stage verified Slint + femtovg opens on a real phone
-  (the Skia symbol shim in `src/lib.rs` must stay); after this move
-  only a host-side `cargo check` was run. Device acceptance waits for
-  the merged full-package verification.
+- **Milestone-1 trial APK**: `build-android-apk.sh` builds the kernel
+  and UI for aarch64-linux-android and packages both `.so` files into a
+  NativeActivity APK (trial package `app.angelanexus.milestone1`,
+  minSdk 28; the Skia symbol shim in `src/lib.rs` must stay). The
+  Gradle app in `native/android` does not yet package these libraries
+  (its libXray/libbox AARs are also absent), so launcher routing there
+  remains pending. Host-side synthetic-node loopback evidence:
+  `native/scripts/milestone1-loopback.py`. **Not device-tested yet.**
 - No desktop backend: dependencies carry only the Android activity
   backend; desktop runs need an added winit backend feature.

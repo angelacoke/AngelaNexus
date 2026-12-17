@@ -16,6 +16,10 @@ native/android/app/src/main/assets/angelanexus-core.bundle.js
 *.pfx
 *.b64
 
+# Rust build output (milestone-1 Android packaging)
+/target-android/
+native/ui/target/
+
 # IDE
 .idea/
 *.iml

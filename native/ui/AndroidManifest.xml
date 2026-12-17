@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 独立界面原型清单：仅供 native/ui 单独打包验证。
-     切勿直接合并进 native/android：那边的 Gradle 应用尚未打包
-     libangelanexus_ui.so，直接合并会多出一个打不开的启动器。
-     正式集成须先把 .so 打进 APK 并把既有启动器路由到
-     NativeActivity，再删除本文件的 LAUNCHER 声明。 -->
+<!-- 第一里程碑试用包清单：由 build-android-apk.sh 打包，APK 内同时含
+     libangelanexus_ui.so（Slint 界面）与 libmeow.so（统一内核 PIE），
+     NativeActivity 为启动器，界面拉起内核进程并接回环控制接口。
+     native/android 的 Gradle 应用尚未打包这两个 .so（且缺 libXray/
+     libbox AAR），切勿把本清单直接合并过去多出打不开的启动器；
+     Gradle 路由待 AAR 与 jniLibs 暂存齐备后另行接。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.angelanexus"
     android:versionCode="1"
     android:versionName="0.1.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="AngelaNexus"
         android:icon="@drawable/ic_launcher"
         android:hasCode="false"

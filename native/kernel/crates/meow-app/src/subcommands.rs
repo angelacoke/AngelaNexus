@@ -602,3 +602,22 @@ fn run_cmd(cmd: &str, args: &[&str]) -> Result<()> {
     }
     Ok(())
 }
+
+// --- Other platforms (Android/iOS/...): no system service manager ---
+// The kernel runs as an app-private child process there; install /
+// uninstall / status are explicit errors, never silent no-ops.
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+fn install_service(_config: Option<&str>, _args: &Args) -> Result<()> {
+    anyhow::bail!("meow install is not supported on this platform")
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+fn uninstall_service() -> Result<()> {
+    anyhow::bail!("meow uninstall is not supported on this platform")
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+fn service_status() -> Result<()> {
+    anyhow::bail!("meow status is not supported on this platform")
+}
