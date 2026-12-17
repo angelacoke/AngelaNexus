@@ -1,0 +1,35 @@
+[package]
+name = "nexus-script"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Nexus unified-kernel managed-script engine: runs the HiClash override script (main(config)) in a sandboxed QuickJS runtime and returns the transformed config."
+# GPL-3.0-only, deliberately NOT workspace license: the meow-rs base is MIT
+# (see ../../UPSTREAM.md), but this crate is project-owned Nexus code and
+# the Nexus kernel as a whole is GPL-3.0. The combined work is distributed
+# under GPL-3.0; MIT base and dependency notices are retained.
+license = "GPL-3.0-only"
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "nexus_script"
+crate-type = ["rlib"]
+
+[dependencies]
+# QuickJS via rquickjs, minimal feature set on purpose: default `std` only.
+# No `loader` (no module resolution), no `dyn-load`, no async: the script
+# gets ECMAScript intrinsics and nothing else — no network, no filesystem,
+# no host bindings are registered by this crate.
+rquickjs = { workspace = true }
+serde_json = { workspace = true }
+# Same YAML backend as the rest of the kernel (see workspace Cargo.toml).
+serde-saphyr = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true }
+serde-saphyr = { workspace = true }

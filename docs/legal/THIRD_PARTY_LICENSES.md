@@ -12,6 +12,9 @@ This file records third-party components that have been positively identified fr
 | AndroidX Compose UI | native/android/app/build.gradle.kts | Apache-2.0 family | Android dependency. Exact resolved version is declared through the Compose BOM. |
 | AndroidX Compose Material / Material3 | native/android/app/build.gradle.kts | Apache-2.0 family | Android dependency. Exact resolved versions are governed by the Compose BOM where applicable. |
 | AndroidX Compose BOM | native/android/app/build.gradle.kts | Apache-2.0 family | Dependency platform. |
+| rquickjs / rquickjs-core / rquickjs-sys 0.12.2 | native/kernel/Cargo.toml, crates/nexus-script | MIT | QuickJS bindings for the managed-script engine; default features only (no module loader). |
+| QuickJS (vendored in rquickjs-sys) | native/kernel/crates/nexus-script (via rquickjs-sys) | MIT | JavaScript engine by Fabrice Bellard, Charlie Gordon, Ben Noordhuis; license text inside the rquickjs-sys crate. |
+| HiClash managed script (assets/managed.js) | native/kernel/crates/nexus-script/assets/ | MIT (AIsouler, dukangalex) | Verbatim copy of dukangalex/HiClash Script/mihomoScript.js (efe2e1f, 2026-11-28); provenance in assets/managed.meta.json and the crate README. Contains no private configuration. |
 
 ## Runtime kernels
 
