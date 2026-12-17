@@ -150,6 +150,7 @@ export component MainWindow inherits Window {
     in-out property <bool> local-convert-on: true;
     in-out property <string> import-url: "";
     in-out property <int> selected-proxy: 0;
+    in-out property <string> status-line: "未接真实订阅 · 合成回环节点";
 
     callback connect-clicked(bool);
     callback import-subscription(string);
@@ -237,7 +238,7 @@ export component MainWindow inherits Window {
                             font-size: 22px;
                             font-weight: 700;
                         }
-                        Text { text: "规则模式"; color: #9a9a92; font-size: 14px; }
+                        Text { text: status-line; color: #9a9a92; font-size: 14px; }
                     }
                     Rectangle { }
                     Rectangle {
