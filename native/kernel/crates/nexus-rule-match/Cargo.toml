@@ -1,0 +1,32 @@
+[package]
+name = "nexus-rule-match"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Nexus unified-kernel rule matching engine: mihomo-compatible semantics, golden-corpus verified. Migrated from angelaclash-core (crates/rule-match)."
+# GPL-3.0-only, deliberately NOT workspace license: the meow-rs base is MIT
+# (see ../../UPSTREAM.md), but this crate is project-owned code from
+# angelaclash-core and the Nexus kernel as a whole is GPL-3.0. The combined
+# work is distributed under GPL-3.0; MIT base notices are retained.
+license = "GPL-3.0-only"
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "nexus_rule_match"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+regex = { workspace = true }
+aho-corasick = { workspace = true }
+
+# Differential test against the current meow-rules engine (tests/adapter.rs).
+# Dev-only: production code in this crate depends on nothing in the kernel,
+# so the future hot-path consumer (meow-tunnel) can depend on this crate
+# without a cycle (cargo permits dev-dependency cycles).
+[dev-dependencies]
+meow-common = { workspace = true }
+meow-rules = { workspace = true }
+
+[lints]
+workspace = true

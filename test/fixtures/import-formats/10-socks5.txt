@@ -1,0 +1,1 @@
+socks5://example-user:example-password@socks.example.com:1080#%E7%A4%BA%E4%BE%8B%20SOCKS5-01

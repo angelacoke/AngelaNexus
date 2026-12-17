@@ -1,0 +1,2 @@
+示例 Loon Trojan-01 = trojan, loon-trojan.example.com, 443, password=example-password, skip-cert-verify=false, tls-name=loon-trojan.example.com, udp=true
+示例 Loon TUIC-01 = tuic, loon-tuic.example.com, 443, username=00000000-0000-4000-8000-000000000001, password=example-password, sni=loon-tuic.example.com, alpn=h3, congestion-controller=bbr

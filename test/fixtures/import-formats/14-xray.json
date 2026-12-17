@@ -1,0 +1,81 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "示例 Xray VLESS-01",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "xray-vless.example.com",
+            "port": 443,
+            "users": [
+              {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "encryption": "none",
+                "flow": "xtls-rprx-vision"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "serverName": "www.example.com",
+          "fingerprint": "chrome",
+          "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          "shortId": "0123456789abcdef"
+        }
+      }
+    },
+    {
+      "tag": "示例 Xray Trojan-01",
+      "protocol": "trojan",
+      "settings": {
+        "servers": [
+          {
+            "address": "xray-trojan.example.com",
+            "port": 443,
+            "password": "example-password"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "xray-trojan.example.com"
+        },
+        "wsSettings": {
+          "path": "/example-ws",
+          "headers": {
+            "Host": "xray-trojan.example.com"
+          }
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {}
+    }
+  ],
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": []
+  }
+}

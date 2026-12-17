@@ -1,0 +1,142 @@
+[package]
+name = "meow-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "YAML configuration parsing for the meow-rs proxy kernel."
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+default = ["ss", "ss-obfs", "ss-v2ray-plugin", "trojan", "vless", "vless-vision", "vless-encryption", "ech-tls-tunnel", "vmess", "snell", "hysteria2", "mux", "kcptun", "shadow-tls", "restls", "jls", "gost-plugin", "dns-encrypted"]
+ss = ["meow-proxy/ss"]
+# Built-in SIP003 plugin transports on the `ss` outbound — opt-in, each
+# implies `ss`; plain `ss` carries none of them. The app `minimal`
+# bundle ships `ss-obfs`; `ss-v2ray-plugin` stays out (ADR-0007 8 MiB
+# aarch64-musl budget).
+ss-obfs = ["ss", "meow-proxy/ss-obfs"]
+ss-v2ray-plugin = ["ss", "meow-proxy/ss-v2ray-plugin"]
+shadow-tls = ["ss", "meow-proxy/shadow-tls"]
+restls = ["ss", "meow-proxy/restls"]
+jls = ["ss", "meow-proxy/jls"]
+# gost-plugin's `mux:` plugin-opt defaults to true and rides the `mux`
+# feature (same shape as kcptun below): keep the config-layer `smux:`/
+# `mux:` node blocks usable on any build that carries the plugin.
+gost-plugin = ["ss", "mux", "meow-proxy/gost-plugin"]
+trojan = ["meow-proxy/trojan"]
+# `meow-transport/reality` rides along with vless: `reality-opts` is only
+# reachable from the vless parser. The reality feature pulls its own
+# BoringSSL (`tls` for the record layer, `boring/mlkem` for the hybrid
+# key share's ML-KEM-768); only its X25519 ECDH uses x25519-dalek.
+vless = ["meow-proxy/vless", "meow-transport/reality"]
+vless-vision = ["vless", "meow-proxy/vless-vision"]
+vless-encryption = ["vless", "meow-proxy/vless-encryption"]
+vmess = ["meow-proxy/vmess"]
+anytls = ["meow-proxy/anytls"]
+hysteria2 = ["meow-proxy/hysteria2"]
+# WireGuard userspace outbound (issue #899 Phase-1) — vendored ring-free
+# boringtun noise over a smoltcp stack; opt-in, bundled into the app `full`
+# profile, kept out of `default`/`minimal` (ADR-0007 binary-size caps).
+# `dep:x25519-dalek` rides along: the `type: wireguard` *listener* schema
+# parses unconditionally (no config-side feature gate — see
+# ListenerSpec::WireGuard), and this build mode additionally validates at
+# config time that no peer public-key equals the listener's own derived
+# public key; on other build modes that one check is deferred to listener
+# startup (meow-listener holds meow-wireguard's x25519).
+wireguard = ["meow-proxy/wireguard", "dep:x25519-dalek"]
+# Cloudflare WARP MASQUE outbound (issue #1043) — quiche/boring TLS + the
+# shared smoltcp socket table; opt-in, bundled into the app `full`
+# profile, kept out of `default`/`minimal` (ADR-0007 binary-size caps).
+masque = ["meow-proxy/masque"]
+# TrustTunnel H2 client outbound; opt-in pending upstream profile review (#727).
+trusttunnel = ["meow-proxy/trusttunnel"]
+# `quic: true` for that outbound; see meow-proxy's `trusttunnel-h3`.
+trusttunnel-h3 = ["trusttunnel", "meow-proxy/trusttunnel-h3"]
+# `meow-transport/simple-obfs` is used directly by the snell parser's
+# `obfs-opts.host` check (issue #648) — declare it rather than rely on
+# `meow-proxy/snell`'s transitive activation.
+snell = ["meow-proxy/snell", "meow-transport/simple-obfs"]
+# Compatibility alias: BoringSSL is the only TLS backend now, so this is a
+# no-op kept for existing `--features boring-tls` invocations.
+boring-tls = []
+ech-tls-tunnel = ["ss", "meow-proxy/ech-tls-tunnel"]
+# In-process kcptun SS-plugin client (issue #533) — forwarded to meow-proxy;
+# rides the `mux` feature for the smux session layer.
+kcptun = ["ss", "mux", "meow-proxy/kcptun"]
+# sing-mux multiplexing (forwarded to meow-proxy; opt-out in `minimal`).
+mux = ["meow-proxy/mux"]
+# Auto-download + unzip a third-party dashboard from `external-ui-url` (issue
+# #223). Off by default: pulls in the `zip` crate, which grows the binary
+# against the ADR-0007 size caps. Even when enabled, the code path is
+# force-disabled on iOS/Android targets (see `src/lib.rs`).
+external-ui-download = ["dep:zip"]
+# Encrypted DNS (DoT/DoH) support for DNS config and ECH HTTPS RR DoH fallback.
+# Included in `default` and `meow-app/full`; excluded from `meow-app/minimal`.
+dns-encrypted = ["meow-dns/encrypted"]
+# DNS over QUIC (`quic://`) and DoH over HTTP/3 (`dns.prefer-h3`, `?h3=`),
+# forwarded to meow-dns. Off by default: quiche adds build time and binary
+# size against the ADR-0007 caps, and only the `full` bundle ships it.
+dns-quic = ["dns-encrypted", "meow-dns/quic-dns"]
+
+[dependencies]
+meow-common = { workspace = true }
+meow-trie = { workspace = true }
+meow-dns = { workspace = true, default-features = false }
+meow-rules = { workspace = true }
+meow-proxy = { workspace = true, default-features = false }
+meow-transport = { workspace = true, features = ["tls", "ws", "grpc", "h2", "httpupgrade", "xhttp"] }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+serde-saphyr = { workspace = true }
+indexmap = { workspace = true }
+tracing = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+maxminddb = { workspace = true }
+# `serde` for the typed `WgPeerConfig::allowed_ips` (`ListenerSpec` derives
+# serde for persisted-config round-trip); additive impls for other users.
+ipnet = { workspace = true, features = ["serde"] }
+base64 = { workspace = true }
+regex = { workspace = true }
+fancy-regex = { workspace = true }
+parking_lot = { workspace = true }
+hickory-proto = { workspace = true }
+smol_str = { workspace = true }
+url = { workspace = true }
+httparse = { workspace = true, features = ["std"] }
+# Optional: only compiled when the `external-ui-download` feature is enabled.
+# `deflate` is the only codec GitHub release zips use; skip the heavier ones.
+zip = { version = "9", default-features = false, features = ["deflate"], optional = true }
+dashmap = { workspace = true }
+# Optional: only needed by the `wireguard`-feature config-time check that a
+# `type: wireguard` listener peer's public-key differs from the listener's
+# own derived public key (X25519 basepoint multiply). Without the feature —
+# and in every build lacking it — the listener startup path re-checks.
+x25519-dalek = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+# Unit tests open a logbook.
+meow-common = { workspace = true, features = ["logbook"] }
+tempfile = { workspace = true }
+tracing-subscriber = { workspace = true }
+# Throwaway CAs for the internal-HTTPS system-CA tests. Already the
+# workspace TLS/crypto crate; not a new third-party dependency.
+boring = { workspace = true }
+
+[[test]]
+name = "vless_config_test"
+path = "tests/vless_config_test.rs"
+
+[[test]]
+name = "vless_listener_config_test"
+path = "tests/vless_listener_config_test.rs"
+
+[lints]
+workspace = true

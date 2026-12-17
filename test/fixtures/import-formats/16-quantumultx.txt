@@ -1,0 +1,2 @@
+shadowsocks=quanx-ss.example.com:8388, method=aes-256-gcm, password=example-password, fast-open=false, udp-relay=true, tag=示例 QuanX SS-01
+vmess=quanx-vmess.example.com:443, method=none, password=00000000-0000-4000-8000-000000000001, obfs=wss, obfs-uri=/example-ws, obfs-host=quanx-vmess.example.com, tls-verification=true, tag=示例 QuanX VMess-01

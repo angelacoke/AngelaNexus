@@ -1,0 +1,1 @@
+tuic://00000000-0000-4000-8000-000000000001:example-password@tuic.example.com:443?sni=tuic.example.com&alpn=h3&congestion_control=bbr&allow_insecure=0#%E7%A4%BA%E4%BE%8B%20TUIC-01
