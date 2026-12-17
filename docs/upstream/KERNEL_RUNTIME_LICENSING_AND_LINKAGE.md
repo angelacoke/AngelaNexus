@@ -1,17 +1,17 @@
 # Kernel Runtime Licensing and Linkage Compliance
 
-AngelaNexus currently declares Apache-2.0. Native embedding of a copyleft kernel is therefore a mandatory compliance boundary.
+AngelaNexus is licensed under GPL-3.0. Native embedding of a copyleft kernel remains a mandatory compliance boundary: distribution must satisfy the applicable copyleft obligations (including corresponding source and preserved notices), not merely declare a compatible project license.
 
 ## Verified upstream facts
 
 - Mihomo is GPL-3.0.
 - sing-box is GPL-3.0-or-later.
-- Xray-core is MPL-2.0.
+- Xray-core / REALITY is MPL-2.0, with file-level license declarations preserved as-is.
 - sing-box Android uses its libbox platform interface to integrate Android VpnService/TUN.
 
 ## Runtime rule
 
-A GPL kernel must not be silently treated as an Apache-2.0-compatible embedded dependency.
+A GPL kernel must not be silently treated as an ordinary embedded dependency: its GPL-3.0 / GPL-3.0-or-later obligations, and MPL-2.0 file-level declarations for Xray-core / REALITY, must be satisfied for the exact artifact distributed.
 
 AngelaNexus distinguishes:
 
