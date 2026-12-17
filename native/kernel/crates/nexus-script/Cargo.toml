@@ -33,3 +33,9 @@ workspace = true
 [dev-dependencies]
 serde_json = { workspace = true }
 serde-saphyr = { workspace = true }
+
+# rquickjs-sys ships no prebuilt bindings for Android targets; generate
+# them with bindgen there (build host needs libclang + the NDK sysroot
+# via BINDGEN_EXTRA_CLANG_ARGS). Host builds keep the prebuilt bindings.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { workspace = true, features = ["bindgen"] }

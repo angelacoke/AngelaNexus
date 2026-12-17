@@ -1,0 +1,25 @@
+[package]
+name = "nexus-pipeline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Nexus import pipeline shadow mode: managed-script transform plus dual-engine rule-match differential (nexus-rule-match vs legacy meow-rules) over one config, reporting disagreements without switching the hot path."
+license = "GPL-3.0-only"
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "nexus_pipeline"
+crate-type = ["rlib"]
+
+[dependencies]
+nexus-rule-match = { workspace = true }
+nexus-script = { workspace = true }
+meow-common = { workspace = true }
+meow-rules = { workspace = true }
+serde_json = { workspace = true }
+serde-saphyr = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

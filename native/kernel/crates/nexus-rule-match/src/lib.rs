@@ -1909,6 +1909,17 @@ fn parse_sub_rule(text: &str, data_dir: &Path, geo: &mut GeoRegistry) -> Res<Log
         "MATCH" | "SUB-RULE" => {
             return err(format!("unsupported rule type [{tp}] on logic rule"));
         }
+        // RULE-SET nested in a logic rule is valid mihomo (the
+        // managed script generates AND/OR/NOT over RULE-SET), but
+        // this engine only evaluates RULE-SET at top level today.
+        // That is a capability gap, not a malformed config: report
+        // Unsupported so the caller falls back whole-set instead of
+        // rejecting a config mihomo accepts.
+        "RULE-SET" => {
+            return unsupported(
+                "RULE-SET nested in a logic rule is not evaluated yet; whole-set fallback",
+            );
+        }
         "" => return err(format!("[{text}] format is error")),
         _ => {}
     }
