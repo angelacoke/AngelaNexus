@@ -1104,4 +1104,234 @@ mod tests {
         assert_eq!(inner.resets(), 1);
         assert_eq!(fast.resets(), 0);
     }
+
+    // ---- True-chain invariants (Nexus merge batch 2) ----
+    // A configured chain is entry -> exit -> target, with no shortcuts:
+    // (1) a dead entry fails the whole chain (never bypass to direct or
+    //     straight to the exit);
+    // (2) the exit decides the egress: the entry is only ever asked to
+    //     reach the exit's server, the final target is handed to the exit;
+    // (3) an IPv6-only exit reaching an IPv4 target without its own NAT64
+    //     fails honestly — the chain must not fall back to the entry or to
+    //     a direct dial to "make it work" (that would change the egress
+    //     identity the user configured).
+
+    /// Entry hop that records every target it is asked to dial.
+    struct RecordingEntry {
+        seen: Mutex<Vec<(String, u16)>>,
+        fail: bool,
+        health: ProxyHealth,
+    }
+
+    impl RecordingEntry {
+        fn new(fail: bool) -> Arc<Self> {
+            Arc::new(Self {
+                seen: Mutex::new(Vec::new()),
+                fail,
+                health: ProxyHealth::new(),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl ProxyAdapter for RecordingEntry {
+        fn name(&self) -> &str {
+            "entry"
+        }
+        fn adapter_type(&self) -> AdapterType {
+            AdapterType::Socks5
+        }
+        fn addr(&self) -> &str {
+            "192.0.2.1:1080"
+        }
+        fn support_udp(&self) -> bool {
+            false
+        }
+        async fn dial_tcp(&self, metadata: &Metadata) -> Result<Box<dyn ProxyConn>> {
+            self.seen
+                .lock()
+                .unwrap()
+                .push((metadata.host.to_string(), metadata.dst_port));
+            if self.fail {
+                return Err(MeowError::Proxy("entry unreachable".into()));
+            }
+            let (client, _server) = tokio::io::duplex(4096);
+            Ok(Box::new(crate::group::test_support::DuplexConn(client)))
+        }
+        async fn dial_udp(&self, _m: &Metadata) -> Result<Box<dyn ProxyPacketConn>> {
+            Err(MeowError::UdpNotSupported)
+        }
+        fn health(&self) -> &ProxyHealth {
+            &self.health
+        }
+    }
+
+    impl Proxy for RecordingEntry {
+        fn alive(&self) -> bool {
+            true
+        }
+        fn alive_for_url(&self, _url: &str) -> bool {
+            true
+        }
+        fn last_delay(&self) -> u16 {
+            0
+        }
+        fn last_delay_for_url(&self, _url: &str) -> u16 {
+            0
+        }
+        fn delay_history(&self) -> Vec<DelayHistory> {
+            Vec::new()
+        }
+    }
+
+    /// Exit hop: records the final target handed to `connect_over`.
+    /// `ipv6_only` models an egress with no IPv4 route and no NAT64 of
+    /// its own: IPv4-literal targets are refused at the exit.
+    struct RecordingExit {
+        seen: Mutex<Vec<(String, u16, Option<std::net::IpAddr>)>>,
+        ipv6_only: bool,
+        health: ProxyHealth,
+    }
+
+    impl RecordingExit {
+        fn new(ipv6_only: bool) -> Arc<Self> {
+            Arc::new(Self {
+                seen: Mutex::new(Vec::new()),
+                ipv6_only,
+                health: ProxyHealth::new(),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl ProxyAdapter for RecordingExit {
+        fn name(&self) -> &str {
+            "exit"
+        }
+        fn adapter_type(&self) -> AdapterType {
+            AdapterType::Vless
+        }
+        fn addr(&self) -> &str {
+            "exit.example:443"
+        }
+        fn support_udp(&self) -> bool {
+            false
+        }
+        async fn dial_tcp(&self, _m: &Metadata) -> Result<Box<dyn ProxyConn>> {
+            panic!("exit must be reached through the entry, never dialled directly")
+        }
+        async fn dial_udp(&self, _m: &Metadata) -> Result<Box<dyn ProxyPacketConn>> {
+            Err(MeowError::UdpNotSupported)
+        }
+        async fn connect_over(
+            &self,
+            stream: Box<dyn ProxyConn>,
+            metadata: &Metadata,
+        ) -> Result<Box<dyn ProxyConn>> {
+            self.seen.lock().unwrap().push((
+                metadata.host.to_string(),
+                metadata.dst_port,
+                metadata.dst_ip,
+            ));
+            if self.ipv6_only && matches!(metadata.dst_ip, Some(std::net::IpAddr::V4(_))) {
+                return Err(MeowError::Proxy(
+                    "exit has no IPv4 route and no NAT64".into(),
+                ));
+            }
+            Ok(stream)
+        }
+        fn health(&self) -> &ProxyHealth {
+            &self.health
+        }
+    }
+
+    impl Proxy for RecordingExit {
+        fn alive(&self) -> bool {
+            true
+        }
+        fn alive_for_url(&self, _url: &str) -> bool {
+            true
+        }
+        fn last_delay(&self) -> u16 {
+            0
+        }
+        fn last_delay_for_url(&self, _url: &str) -> u16 {
+            0
+        }
+        fn delay_history(&self) -> Vec<DelayHistory> {
+            Vec::new()
+        }
+    }
+
+    fn chain(
+        entry: &Arc<RecordingEntry>,
+        exit: &Arc<RecordingExit>,
+    ) -> (DialerProxyAdapter, ProxyRegistry) {
+        let entry_dyn: Arc<dyn Proxy> = Arc::clone(entry) as _;
+        let registry = registry_of(&[&entry_dyn]);
+        let adapter = DialerProxyAdapter::new(
+            Arc::clone(exit) as Arc<dyn Proxy>,
+            DialerTarget::new("entry", &registry),
+        );
+        (adapter, registry)
+    }
+
+    #[tokio::test]
+    async fn chain_invariant_dead_entry_fails_whole_chain() {
+        let entry = RecordingEntry::new(true);
+        let exit = RecordingExit::new(false);
+        let (adapter, _registry) = chain(&entry, &exit);
+        let result = adapter.dial_tcp(&meta("example.com", 443)).await;
+        assert!(result.is_err(), "dead entry must fail the chain");
+        assert_eq!(
+            entry.seen.lock().unwrap().as_slice(),
+            [("exit.example".to_string(), 443)],
+            "entry is asked only for the exit server, once"
+        );
+        assert!(
+            exit.seen.lock().unwrap().is_empty(),
+            "exit must not be reached around the dead entry"
+        );
+    }
+
+    #[tokio::test]
+    async fn chain_invariant_exit_decides_egress() {
+        let entry = RecordingEntry::new(false);
+        let exit = RecordingExit::new(false);
+        let (adapter, _registry) = chain(&entry, &exit);
+        adapter
+            .dial_tcp(&meta("example.com", 8443))
+            .await
+            .expect("chain dial succeeds");
+        assert_eq!(
+            entry.seen.lock().unwrap().as_slice(),
+            [("exit.example".to_string(), 443)],
+            "entry only reaches the exit server, never the final target"
+        );
+        assert_eq!(
+            exit.seen.lock().unwrap().as_slice(),
+            [("example.com".to_string(), 8443, None)],
+            "final target is handed to the exit"
+        );
+    }
+
+    #[tokio::test]
+    async fn chain_invariant_ipv6_only_exit_ipv4_target_fails_without_fallback() {
+        let entry = RecordingEntry::new(false);
+        let exit = RecordingExit::new(true);
+        let (adapter, _registry) = chain(&entry, &exit);
+        let mut target = meta("", 443);
+        target.dst_ip = Some("203.0.113.7".parse().unwrap());
+        let result = adapter.dial_tcp(&target).await;
+        assert!(
+            result.is_err(),
+            "IPv6-only exit without NAT64 must not carry IPv4"
+        );
+        assert_eq!(
+            entry.seen.lock().unwrap().as_slice(),
+            [("exit.example".to_string(), 443)],
+            "no fallback: entry is never asked for the IPv4 target"
+        );
+        assert_eq!(exit.seen.lock().unwrap().len(), 1);
+    }
 }

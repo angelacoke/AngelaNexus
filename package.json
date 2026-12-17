@@ -5,7 +5,7 @@
   "type": "module",
   "description": "AngelaNexus — 智能网络代理平台",
   "scripts": {
-    "test": "node --test",
+    "test": "node scripts/run-tests.mjs",
     "compatibility:test": "node --test test/compatibility.test.js",
     "lint": "node --check src/core/sniffer.js && node --check src/core/chain.js && node --check src/core/security.js && node --check src/core/self-healing.js",
     "syntax:check": "node scripts/syntax-check.mjs",

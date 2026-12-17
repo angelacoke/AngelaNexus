@@ -19,6 +19,7 @@ members = [
     "crates/meow-bench",
     "crates/meow-cli",
     "crates/nexus-rule-match",
+    "crates/nexus-script",
 ]
 
 [profile.release]
@@ -390,3 +391,14 @@ meow-config = { path = "crates/meow-config", version = "0.31.3", default-feature
 # angelaclash-core; see crates/nexus-rule-match/README.md). Not yet on
 # the meow-tunnel hot path — consumers opt in per the switch plan there.
 nexus-rule-match = { path = "crates/nexus-rule-match", version = "0.31.3" }
+# Nexus-owned managed-script engine (GPL-3.0-only; see
+# crates/nexus-script/README.md). Runs the bundled HiClash override
+# script in a sandboxed QuickJS runtime at config-import time.
+nexus-script = { path = "crates/nexus-script", version = "0.31.3" }
+
+# JavaScript engine for nexus-script: QuickJS via rquickjs, default
+# features only (`std`). The `loader`/`dyn-load` features stay off so
+# scripts get no module resolution and no host capabilities; the
+# interrupt handler provides the execution timeout. MIT (rquickjs and
+# the vendored QuickJS alike).
+rquickjs = "0.12"
