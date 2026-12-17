@@ -179,7 +179,7 @@ The normative requirements are defined in [AN-Constitution](docs/ANGELANEXUS_CON
 
 ## License
 
-AngelaNexus original source code is intended to use Apache License 2.0 unless a more specific file-level notice states otherwise.
+AngelaNexus original source code is licensed under the GNU General Public License v3.0 (GPL-3.0) unless a more specific file-level notice states otherwise.
 
 Third-party components retain their own licenses and attribution requirements.
 
