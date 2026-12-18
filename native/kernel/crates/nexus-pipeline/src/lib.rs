@@ -225,9 +225,11 @@ fn legacy_rule_sets(
 
 /// Scan rule lines (incl. logic-nested and provider payloads) for
 /// GEOIP / SRC-GEOIP / GEOSITE payloads. Segment scan over
-/// `,()` delimiters; a payload segment literally equal to a geo
-/// type name would false-positive — acceptable for shadow supply
-/// (extra country loaded, verdicts unaffected).
+/// `,()` delimiters, restricted to predicate positions: the type
+/// segment must open the line or a parenthesised sub-rule. A geo
+/// type name in payload/target position (e.g. a proxy-group named
+/// GEOIP: `DOMAIN,example.com,GEOIP,unused`) is not a geo
+/// predicate and must not trigger geo supply.
 fn geo_payloads(lines: &[String], options: &ShadowOptions) -> (Vec<String>, Vec<String>) {
     let mut countries: Vec<String> = Vec::new();
     let mut categories: Vec<String> = Vec::new();
@@ -236,7 +238,19 @@ fn geo_payloads(lines: &[String], options: &ShadowOptions) -> (Vec<String>, Vec<
             .split([',', '(', ')'])
             .map(str::trim)
             .collect();
-        for w in segs.windows(2) {
+        for (i, w) in segs.windows(2).enumerate() {
+            // Predicate position: first segment, or right after a
+            // '(' / logic wrapper (empty segment from the delimiter
+            // split, or the AND/OR/NOT keyword itself).
+            let predicate = i == 0
+                || segs[i - 1].is_empty()
+                || matches!(
+                    segs[i - 1].to_ascii_uppercase().as_str(),
+                    "AND" | "OR" | "NOT"
+                );
+            if !predicate {
+                continue;
+            }
             let ty = w[0].to_ascii_uppercase();
             let payload = w[1].trim_start_matches('!').to_ascii_lowercase();
             if payload.is_empty() {
@@ -503,4 +517,29 @@ pub fn run_shadow(
         }
     }
     Ok(report)
+}
+
+#[cfg(test)]
+mod geo_payload_tests {
+    use super::*;
+
+    #[test]
+    fn geo_discovery_only_predicate_positions() {
+        let lines: Vec<String> = [
+            "GEOIP,CN,DIRECT,no-resolve",
+            // GEOIP as target (proxy-group name) + trailing field:
+            // not a geo predicate, must not supply country "unused".
+            "DOMAIN,example.com,GEOIP,unused",
+            // GEOIP as payload: not a geo predicate either.
+            "DOMAIN,GEOIP,DIRECT",
+            "AND,((GEOSITE,cn@!ads),(SRC-GEOIP,US)),PROXY",
+            "MATCH,GEOSITE",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let (countries, categories) = geo_payloads(&lines, &ShadowOptions::default());
+        assert_eq!(countries, vec!["cn".to_string(), "us".to_string()]);
+        assert_eq!(categories, vec!["cn".to_string()]);
+    }
 }
