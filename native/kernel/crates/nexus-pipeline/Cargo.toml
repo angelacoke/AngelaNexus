@@ -17,6 +17,7 @@ nexus-rule-match = { workspace = true }
 nexus-script = { workspace = true }
 meow-common = { workspace = true }
 meow-rules = { workspace = true }
+ipnet = { workspace = true }
 serde_json = { workspace = true }
 serde-saphyr = { workspace = true }
 thiserror = { workspace = true }

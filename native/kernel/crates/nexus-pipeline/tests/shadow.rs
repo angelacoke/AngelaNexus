@@ -267,3 +267,32 @@ rules:
     assert_eq!(report.agreements, 0);
     assert!(!report.gate_passed());
 }
+
+#[test]
+fn geo_rules_compare_same_source_when_data_dir_supplied() {
+    // Real GeoIP.dat/GeoSite.dat are host-supplied (not in repo);
+    // set NEXUS_GEO_DATA_DIR to run. Without it, GEOIP must surface
+    // as Invalid (legacy supply failure), never a silent empty-geo
+    // comparison.
+    let yaml = "rules:\n  - GEOSITE,cn,DIRECT\n  - GEOIP,CN,DIRECT,no-resolve\n  - GEOIP,lan,DIRECT,no-resolve\n  - MATCH,PROXY\n";
+    let probes = vec![
+        Probe { host: "www.example.cn".into(), dst_ip: Some("114.114.114.114".parse().unwrap()), ..Default::default() },
+        Probe { host: "elsewhere.example.net".into(), dst_ip: Some("8.8.8.8".parse().unwrap()), ..Default::default() },
+        Probe { host: "nas.local".into(), dst_ip: Some("192.168.1.10".parse().unwrap()), ..Default::default() },
+    ];
+    let mut options = ShadowOptions { managed_script: false, ..Default::default() };
+    match std::env::var("NEXUS_GEO_DATA_DIR") {
+        Ok(dir) => {
+            options.load_options.data_dir = dir.into();
+            let report = run_shadow(yaml, &probes, &options).expect("shadow run");
+            assert_eq!(report.rule_engine, RuleEngineStage::Compared, "{report:?}");
+            assert!(report.disagreements.is_empty(), "{report:?}");
+            assert!(report.gate_passed());
+        }
+        Err(_) => {
+            let report = run_shadow(yaml, &probes, &options).expect("shadow run");
+            assert!(matches!(report.rule_engine, RuleEngineStage::Invalid { .. } | RuleEngineStage::UnsupportedFallback { .. }), "{report:?}");
+            assert!(!report.gate_passed());
+        }
+    }
+}

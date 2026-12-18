@@ -222,6 +222,141 @@ fn legacy_rule_sets(
     sets
 }
 
+
+/// Scan rule lines (incl. logic-nested and provider payloads) for
+/// GEOIP / SRC-GEOIP / GEOSITE payloads. Segment scan over
+/// `,()` delimiters; a payload segment literally equal to a geo
+/// type name would false-positive — acceptable for shadow supply
+/// (extra country loaded, verdicts unaffected).
+fn geo_payloads(lines: &[String], options: &ShadowOptions) -> (Vec<String>, Vec<String>) {
+    let mut countries: Vec<String> = Vec::new();
+    let mut categories: Vec<String> = Vec::new();
+    let mut scan = |line: &str| {
+        let segs: Vec<&str> = line
+            .split([',', '(', ')'])
+            .map(str::trim)
+            .collect();
+        for w in segs.windows(2) {
+            let ty = w[0].to_ascii_uppercase();
+            let payload = w[1].trim_start_matches('!').to_ascii_lowercase();
+            if payload.is_empty() {
+                continue;
+            }
+            match ty.as_str() {
+                "GEOIP" | "SRC-GEOIP" => {
+                    if !countries.contains(&payload) {
+                        countries.push(payload);
+                    }
+                }
+                "GEOSITE" => {
+                    let cat = payload.split('@').next().unwrap_or("").trim().to_string();
+                    if !cat.is_empty() && !categories.contains(&cat) {
+                        categories.push(cat);
+                    }
+                }
+                _ => {}
+            }
+        }
+    };
+    for line in lines {
+        scan(line);
+    }
+    for (_, spec) in &options.load_options.providers {
+        for line in &spec.payload {
+            scan(line);
+        }
+    }
+    (countries, categories)
+}
+
+/// GEOIP,lan equivalent ranges (Go netip IsPrivate/IsUnspecified/
+/// IsLoopback/IsMulticast/IsLinkLocalUnicast), including the
+/// 4-in-6 mapped forms Go judges by the embedded v4 (except
+/// ::ffff:0.0.0.0, which Go does not call unspecified).
+fn lan_ranges() -> meow_rules::ip_set::IpRangeSet {
+    let nets: Vec<ipnet::IpNet> = [
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "0.0.0.0/32",
+        "127.0.0.0/8", "224.0.0.0/4", "169.254.0.0/16",
+        "fc00::/7", "::/128", "::1/128", "ff00::/8", "fe80::/10",
+        "::ffff:10.0.0.0/104", "::ffff:172.16.0.0/108",
+        "::ffff:192.168.0.0/112", "::ffff:127.0.0.0/104",
+        "::ffff:224.0.0.0/100", "::ffff:169.254.0.0/112",
+    ]
+    .iter()
+    .map(|n| n.parse().expect("static lan net"))
+    .collect();
+    meow_rules::ip_set::IpRangeSet::from_nets(nets)
+}
+
+/// Build the legacy engine's ParserContext from the SAME geo data
+/// the Nexus engine reads (`load_options.data_dir`: GeoIP.dat /
+/// GeoSite.dat), so GEOIP/GEOSITE rules compare same-source
+/// instead of legacy rejecting GEOIP for lack of an MMDB.
+/// Supply failure is surfaced as Invalid — never silently compared
+/// against an empty geo context.
+fn legacy_parser_context(
+    lines: &[String],
+    options: &ShadowOptions,
+) -> Result<meow_rules::ParserContext, String> {
+    let (countries, categories) = geo_payloads(lines, options);
+    let data_dir = &options.load_options.data_dir;
+    let geoip = if countries.is_empty() {
+        None
+    } else {
+        let mut by_country = std::collections::HashMap::new();
+        for code in &countries {
+            let set = if code == "lan" {
+                lan_ranges()
+            } else {
+                let cidrs = nexus_rule_match::geoip_cidrs(data_dir, code)
+                    .map_err(|e| format!("legacy geo supply GEOIP,{code}: {e}"))?;
+                let nets: Vec<ipnet::IpNet> = cidrs
+                    .into_iter()
+                    .map(|(addr, prefix)| {
+                        ipnet::IpNet::new(addr, prefix)
+                            .map_err(|e| format!("legacy geo supply GEOIP,{code}: {e}"))
+                    })
+                    .collect::<Result<_, _>>()?;
+                meow_rules::ip_set::IpRangeSet::from_nets(nets)
+            };
+            by_country.insert(code.to_ascii_uppercase(), Arc::new(set));
+        }
+        Some(Arc::new(
+            meow_rules::country_index::CountryIndex::from_ranges(by_country),
+        ))
+    };
+    let geosite = if categories.is_empty() {
+        None
+    } else {
+        let allowed: std::collections::HashSet<String> = categories.iter().cloned().collect();
+        let mut loaded = None;
+        for name in ["GeoSite.dat", "geosite.dat"] {
+            let path = data_dir.join(name);
+            if path.exists() {
+                loaded = Some(
+                    meow_rules::geosite::GeositeDB::load_from_path(&path, Some(&allowed))
+                        .map_err(|e| format!("legacy geo supply GEOSITE: {e:?}"))?,
+                );
+                break;
+            }
+        }
+        match loaded {
+            Some(db) => Some(Arc::new(db)),
+            None => {
+                return Err(format!(
+                    "legacy geo supply GEOSITE: no GeoSite.dat in {}",
+                    data_dir.display()
+                ))
+            }
+        }
+    };
+    Ok(meow_rules::ParserContext {
+        geoip,
+        asn: None,
+        geosite,
+    })
+}
+
 /// Run one shadow pass over `config_yaml`.
 ///
 /// The script stage (when enabled) transforms the config first;
@@ -296,7 +431,13 @@ pub fn run_shadow(
     };
     report.warnings = nexus_engine.warnings().to_vec();
 
-    let ctx = meow_rules::ParserContext::default();
+    let ctx = match legacy_parser_context(&lines, options) {
+        Ok(ctx) => ctx,
+        Err(reason) => {
+            report.rule_engine = RuleEngineStage::Invalid { reason };
+            return Ok(report);
+        }
+    };
     let rule_sets = legacy_rule_sets(options, &ctx);
     let mut legacy_rules: Vec<Box<dyn Rule>> = Vec::with_capacity(lines.len());
     for line in &lines {

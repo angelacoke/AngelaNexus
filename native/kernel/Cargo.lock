@@ -3035,6 +3035,7 @@ dependencies = [
 name = "nexus-pipeline"
 version = "0.31.3"
 dependencies = [
+ "ipnet",
  "meow-common",
  "meow-rules",
  "nexus-rule-match",
