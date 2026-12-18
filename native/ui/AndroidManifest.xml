@@ -7,8 +7,8 @@
      Gradle 路由待 AAR 与 jniLibs 暂存齐备后另行接。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.angelanexus"
-    android:versionCode="3"
-    android:versionName="0.2.1">
+    android:versionCode="4"
+    android:versionName="0.2.2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="AngelaNexus"
