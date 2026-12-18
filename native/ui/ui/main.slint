@@ -14,13 +14,21 @@ import "../fonts/NotoSansSC-Bold-subset.otf";
 
 export struct ThemeItem { name: string, accent: color, bg: color }
 
+// 卡片层次：小模糊阴影 + 1px 微光描边。原 28px 大模糊在
+// femtovg/软件渲染下每帧重绘代价高（列表每行一张尤甚），
+// 8px/3px 保留悬浮感；列表行 light 再降一档。
+// cache-rendering-hint 让静态卡面走缓存层，切换页面不重绘卡面。
 component Card inherits Rectangle {
     in property <color> card-bg;
+    in property <bool> light: false;
     background: card-bg;
     border-radius: 24px;
-    drop-shadow-blur: 28px;
-    drop-shadow-color: #00000088;
-    drop-shadow-offset-y: 10px;
+    border-width: 1px;
+    border-color: #ffffff14;
+    drop-shadow-blur: light ? 4px : 8px;
+    drop-shadow-color: #00000066;
+    drop-shadow-offset-y: light ? 2px : 3px;
+    cache-rendering-hint: true;
 }
 
 component NavItem inherits Rectangle {
@@ -198,9 +206,14 @@ export component MainWindow inherits Window {
 
     VerticalLayout {
         padding: 20px;
-        spacing: 16px;
+        spacing: 0px;
 
-        if subpage == 0: HorizontalLayout {
+        // 标题常驻：子页时高度收为 0，不销毁重建。
+        Rectangle {
+            height: subpage == 0 ? header.preferred-height + 16px : 0px;
+            clip: true;
+            header := HorizontalLayout {
+                width: parent.width;
             Text {
                 text: page == 0 ? "AngelaNexus" : page == 1 ? "代理" : page == 2 ? "订阅" : "设置";
                 color: #f2f2ec;
@@ -214,10 +227,21 @@ export component MainWindow inherits Window {
                 font-size: 14px;
                 vertical-alignment: center;
             }
+            }
         }
 
+        // 页面叠放容器：四页 + 三子页全部预建常驻，切换只改
+        // visible，不再销毁/重建整棵子树（Text 排版、ListView
+        // 卡片、字体子集都只建一次）。visible: false 的页不
+        // 渲染、不拦截触摸；叠放不参与布局挤压。
+        Rectangle {
+            vertical-stretch: 1;
+
         // ---------- 首页 ----------
-        if subpage == 0 && page == 0: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 0 && page == 0;
+            width: parent.width;
+            height: parent.height;
             spacing: 16px;
             Card {
                 card-bg: card;
@@ -293,7 +317,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 代理（真实导入节点） ----------
-        if subpage == 0 && page == 1: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 0 && page == 1;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             if proxy-names.length == 0: Card {
                 card-bg: card;
@@ -322,6 +349,7 @@ export component MainWindow inherits Window {
                 for name[i] in proxy-names: Rectangle {
                     height: 88px;
                     Card {
+                        light: true;
                         card-bg: i == selected-proxy ? card.mix(accent, 0.82) : card;
                         height: 76px;
                         width: parent.width;
@@ -358,7 +386,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 订阅 ----------
-        if subpage == 0 && page == 2: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 0 && page == 2;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             Card {
                 card-bg: card;
@@ -474,7 +505,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 设置 ----------
-        if subpage == 0 && page == 3: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 0 && page == 3;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             Card {
                 card-bg: card;
@@ -515,7 +549,7 @@ export component MainWindow inherits Window {
                 EntryRow {
                     title: "关于";
                     subtitle: "AngelaNexus · 开源";
-                    value: "0.2.1";
+                    value: "0.2.2";
                     accent: accent;
                     clicked => { }
                 }
@@ -524,7 +558,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 子页：托管脚本（独立开关页） ----------
-        if subpage == 1: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 1;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             BackBar { title: "托管脚本"; accent: accent; back => { subpage = 0; } }
             Card {
@@ -565,7 +602,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 子页：本地转换（独立开关页） ----------
-        if subpage == 2: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 2;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             BackBar { title: "本地转换"; accent: accent; back => { subpage = 0; } }
             Card {
@@ -604,7 +644,10 @@ export component MainWindow inherits Window {
         }
 
         // ---------- 子页：主题选择 ----------
-        if subpage == 3: VerticalLayout {
+        VerticalLayout {
+            visible: subpage == 3;
+            width: parent.width;
+            height: parent.height;
             spacing: 12px;
             BackBar { title: "主题"; accent: accent; back => { subpage = 0; } }
             Text { text: "十二生肖深色（点选切换）"; color: #b8b8ae; font-size: 15px; }
@@ -613,7 +656,7 @@ export component MainWindow inherits Window {
                 for col in [0, 1, 2]: Card {
                     property <int> idx: row * 3 + col;
                     card-bg: idx == theme-index ? card.mix(accent, 0.82) : card;
-                    height: 92px;
+                    height: 104px;
                     VerticalLayout {
                         padding: 14px;
                         spacing: 8px;
@@ -636,6 +679,8 @@ export component MainWindow inherits Window {
             }
             Rectangle { }
         }
+        }
+        Rectangle { height: 16px; }
 
         // ---------- 底栏 ----------
         Card {
