@@ -6,6 +6,11 @@
 // 见 ../README.md 与 src/lib.rs。
 
 import { ListView } from "std-widgets.slint";
+// 内嵌 CJK 字体子集（Noto Sans CJK SC，OFL-1.1，见 ../fonts/OFL.txt）：
+// Android 上 Slint 不走系统字体回退，不嵌就是豆腐框。子集含 GB2312
+// 全字 + 界面字符，Regular/Bold 两份。
+import "../fonts/NotoSansSC-Regular-subset.otf";
+import "../fonts/NotoSansSC-Bold-subset.otf";
 
 export struct ThemeItem { name: string, accent: color, bg: color }
 
@@ -141,6 +146,7 @@ component BackBar inherits Rectangle {
 
 export component MainWindow inherits Window {
     title: "AngelaNexus";
+    default-font-family: "Noto Sans CJK SC";
     preferred-width: 412px;
     preferred-height: 915px;
 
@@ -187,7 +193,7 @@ export component MainWindow inherits Window {
     ];
     property <color> accent: themes[theme-index].accent;
     property <color> bg: themes[theme-index].bg;
-    property <color> card: bg.mix(#ffffff, 0.07);
+    property <color> card: bg.mix(#ffffff, 0.93);
     background: bg;
 
     VerticalLayout {
@@ -250,6 +256,8 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         alignment: center;
                         spacing: 6px;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
                         Text {
                             text: connected ? "已连接" : "未连接";
                             color: #f2f2ec;
@@ -258,13 +266,12 @@ export component MainWindow inherits Window {
                         }
                         Text { text: status-line; color: #9a9a92; font-size: 14px; wrap: word-wrap; }
                     }
-                    Rectangle { }
                     Rectangle {
                         width: 112px;
                         height: 52px;
                         y: 10px;
                         border-radius: 26px;
-                        background: connected ? card.mix(accent, 0.25) : accent;
+                        background: connected ? card.mix(accent, 0.75) : accent;
                         Text {
                             text: connected ? "断开" : "连接";
                             color: connected ? accent : #14150f;
@@ -315,7 +322,7 @@ export component MainWindow inherits Window {
                 for name[i] in proxy-names: Rectangle {
                     height: 88px;
                     Card {
-                        card-bg: i == selected-proxy ? card.mix(accent, 0.18) : card;
+                        card-bg: i == selected-proxy ? card.mix(accent, 0.82) : card;
                         height: 76px;
                         width: parent.width;
                         HorizontalLayout {
@@ -387,7 +394,7 @@ export component MainWindow inherits Window {
                     Rectangle {
                         height: 112px;
                         border-radius: 14px;
-                        background: bg.mix(#ffffff, 0.05);
+                        background: bg.mix(#ffffff, 0.95);
                         border-width: 1px;
                         border-color: accent.with-alpha(0.35);
                         clip: true;
@@ -508,7 +515,7 @@ export component MainWindow inherits Window {
                 EntryRow {
                     title: "关于";
                     subtitle: "AngelaNexus · 开源";
-                    value: "0.2.0";
+                    value: "0.2.1";
                     accent: accent;
                     clicked => { }
                 }
@@ -605,7 +612,7 @@ export component MainWindow inherits Window {
                 spacing: 12px;
                 for col in [0, 1, 2]: Card {
                     property <int> idx: row * 3 + col;
-                    card-bg: idx == theme-index ? card.mix(accent, 0.18) : card;
+                    card-bg: idx == theme-index ? card.mix(accent, 0.82) : card;
                     height: 92px;
                     VerticalLayout {
                         padding: 14px;
