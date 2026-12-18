@@ -21,6 +21,7 @@ members = [
     "crates/nexus-rule-match",
     "crates/nexus-script",
     "crates/nexus-pipeline",
+    "crates/nexus-import",
 ]
 
 [profile.release]
@@ -400,6 +401,9 @@ nexus-script = { path = "crates/nexus-script", version = "0.31.3" }
 # transform + nexus-rule-match vs meow-rules differential over one config.
 # Reports disagreements; routes nothing until the shadow gate passes.
 nexus-pipeline = { path = "crates/nexus-pipeline", version = "0.31.3" }
+# Nexus-owned local-conversion import parser (GPL-3.0-only): 18 formats
+# into the unified node model. Pure parsing, explicit diagnostics.
+nexus-import = { path = "crates/nexus-import", version = "0.31.3" }
 
 # JavaScript engine for nexus-script: QuickJS via rquickjs, default
 # features only (`std`). The `loader`/`dyn-load` features stay off so

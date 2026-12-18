@@ -3021,6 +3021,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexus-import"
+version = "0.31.3"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "nexus-pipeline"
 version = "0.31.3"
 dependencies = [

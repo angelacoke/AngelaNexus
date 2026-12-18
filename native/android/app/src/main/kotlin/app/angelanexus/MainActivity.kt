@@ -34,12 +34,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 启动路由：Slint 界面与统一内核均已打包（暂存进 jniLibs 并解压到
+        // nativeLibraryDir）时进 NativeActivity；否则保持原 Compose 界面。
+        if (hasNexusNativeUi()) {
+            startActivity(Intent(this, android.app.NativeActivity::class.java))
+            finish()
+            return
+        }
         installCrashLogger()
         setContent {
             AngelaNexusTheme(darkTheme = isSystemInDarkTheme()) {
                 Surface(color = MaterialTheme.colorScheme.background) { AngelaNexusRoot() }
             }
         }
+    }
+
+    private fun hasNexusNativeUi(): Boolean {
+        val nativeLibraryDir = applicationInfo.nativeLibraryDir ?: return false
+        val dir = java.io.File(nativeLibraryDir)
+        return java.io.File(dir, "libangelanexus_ui.so").isFile &&
+            java.io.File(dir, "libmeow.so").isFile
     }
 
     private fun installCrashLogger() {

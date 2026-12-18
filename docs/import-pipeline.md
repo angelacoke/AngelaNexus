@@ -202,5 +202,9 @@ JS 层先接夹具回归、继续管编排：
    在回归测试内自动执行。
 2. `node --test test/import-formats.test.js` 绿；全仓 `npm test`
    不因本批改动新增失败。
-3. Rust 解析器交付时：18 夹具全 recognized 且关键字段对拍通过，
-   manifest 基线同步更新，本文档第 7 节改写为完成态。
+3. Rust 解析器已交付（2026-12-17，`native/kernel/crates/nexus-import`）：
+   18 夹具全 recognized、节点数/协议/未知字段处置对拍通过
+   （`cargo test -p nexus-import` 5 测试绿）；JS 冒烟基线
+   （manifest `jsSmokeBaseline`）保留作 JS 层回归钉，Rust 侧以
+   夹具集成测试为金标准。界面导入已接此解析器；JS 控制层切换
+   待双跑对拍后另行。

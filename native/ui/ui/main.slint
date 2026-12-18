@@ -1,8 +1,11 @@
 // AngelaNexus 定版界面（Slint）
 // 四页 + 底栏：首页 / 代理 / 订阅 / 设置
 // 十二生肖深色主题，默认猴 · 橄榄（theme-index = 8），只深色、无水印。
-// 本文件是界面骨架：所有开关与导入入口只维护本地状态并发出回调，
-// 尚未接内核 / 控制接口，见 ../README.md「未验项」。
+// 代理列表是真实导入节点（proxy-names 由 Rust 侧注入），无示例数据；
+// 导入、开关、主题、选中节点都经回调落到 Rust 侧管线与持久化，
+// 见 ../README.md 与 src/lib.rs。
+
+import { ListView } from "std-widgets.slint";
 
 export struct ThemeItem { name: string, accent: color, bg: color }
 
@@ -148,15 +151,25 @@ export component MainWindow inherits Window {
     in-out property <bool> connected: false;
     in-out property <bool> managed-script-on: false;
     in-out property <bool> local-convert-on: true;
-    in-out property <string> import-url: "";
-    in-out property <int> selected-proxy: 0;
-    in-out property <string> status-line: "未接真实订阅 · 合成回环节点";
+    // 粘贴的订阅内容 / 分享链接 / 节点行（多行）。含凭据，只在本机
+    // 界面与导入管线之间流转，绝不写日志；导入成功后由 Rust 侧清空。
+    in-out property <string> import-text: "";
+    // 真实导入节点名与副标题（协议 · 服务器:端口），Rust 侧注入，
+    // 导入/重启恢复后刷新。空数组 = 暂无节点，界面明示请先导入。
+    in-out property <[string]> proxy-names: [];
+    in-out property <[string]> proxy-subtitles: [];
+    // 当前手动选中节点下标；-1 = 未手动选，走自动优选。
+    in-out property <int> selected-proxy: -1;
+    in-out property <string> status-line: "暂无节点，请先导入";
+    // 订阅页导入结果行：格式 / 节点数 / diagnostics 条数或失败原因。
+    in-out property <string> import-status: "";
 
     callback connect-clicked(bool);
     callback import-subscription(string);
     callback managed-script-toggled(bool);
     callback local-convert-toggled(bool);
     callback theme-changed(int);
+    callback proxy-selected(int);
 
     property <[ThemeItem]> themes: [
         { name: "鼠 · 雾蓝", accent: #93a9c0, bg: #0e1218 },
@@ -183,7 +196,7 @@ export component MainWindow inherits Window {
 
         if subpage == 0: HorizontalLayout {
             Text {
-                text: page == 0 ? "今晚去东京" : page == 1 ? "代理" : page == 2 ? "订阅" : "设置";
+                text: page == 0 ? "AngelaNexus" : page == 1 ? "代理" : page == 2 ? "订阅" : "设置";
                 color: #f2f2ec;
                 font-size: 30px;
                 font-weight: 700;
@@ -202,24 +215,29 @@ export component MainWindow inherits Window {
             spacing: 16px;
             Card {
                 card-bg: card;
-                height: 300px;
+                height: 190px;
                 VerticalLayout {
                     padding: 24px;
                     spacing: 12px;
                     Text { text: "航线"; color: accent; font-size: 14px; }
-                    Text { text: "东京 · 自动优选"; color: #f2f2ec; font-size: 26px; font-weight: 700; }
-                    Text { text: "延迟 42 ms    下载 12.4 MB/s"; color: #b8b8ae; font-size: 15px; }
-                    Rectangle {
-                        height: 110px;
-                        border-radius: 18px;
-                        background: bg.mix(accent, 0.14);
-                        Text {
-                            text: "·  ·   ·      ·\n   ·      ·  ·\n·     ───●───  ·";
-                            color: accent;
-                            font-size: 20px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
+                    // 真实状态：手动选中节点 / 自动优选 / 暂无节点。
+                    // 不显示未实测的延迟与速率。
+                    Text {
+                        text: proxy-names.length == 0 ? "暂无节点"
+                            : selected-proxy >= 0 && selected-proxy < proxy-names.length
+                                ? proxy-names[selected-proxy]
+                                : "自动优选";
+                        color: #f2f2ec;
+                        font-size: 26px;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: proxy-names.length == 0
+                            ? "请到订阅页粘贴订阅内容导入"
+                            : "共 " + proxy-names.length + " 个节点";
+                        color: #b8b8ae;
+                        font-size: 15px;
                     }
                 }
             }
@@ -238,7 +256,7 @@ export component MainWindow inherits Window {
                             font-size: 22px;
                             font-weight: 700;
                         }
-                        Text { text: status-line; color: #9a9a92; font-size: 14px; }
+                        Text { text: status-line; color: #9a9a92; font-size: 14px; wrap: word-wrap; }
                     }
                     Rectangle { }
                     Rectangle {
@@ -267,27 +285,69 @@ export component MainWindow inherits Window {
             Rectangle { }
         }
 
-        // ---------- 代理 ----------
+        // ---------- 代理（真实导入节点） ----------
         if subpage == 0 && page == 1: VerticalLayout {
             spacing: 12px;
-            for name[i] in ["自动优选", "东京 01", "新加坡 02", "洛杉矶 03"]: Card {
-                card-bg: i == selected-proxy ? card.mix(accent, 0.18) : card;
-                height: 76px;
-                HorizontalLayout {
+            if proxy-names.length == 0: Card {
+                card-bg: card;
+                height: 110px;
+                VerticalLayout {
                     padding: 20px;
-                    Text { text: name; color: #f2f2ec; font-size: 18px; vertical-alignment: center; }
-                    Rectangle { }
-                    if i == selected-proxy: Text {
-                        text: "当前  ";
-                        color: accent;
+                    spacing: 8px;
+                    Text { text: "暂无节点"; color: #f2f2ec; font-size: 19px; font-weight: 700; }
+                    Text {
+                        text: "请先到订阅页粘贴订阅内容导入。未导入时连接只走合成回环节点。";
+                        color: #9a9a92;
                         font-size: 14px;
-                        vertical-alignment: center;
+                        wrap: word-wrap;
                     }
-                    Text { text: "42 ms"; color: accent; font-size: 15px; vertical-alignment: center; }
                 }
-                TouchArea { clicked => { selected-proxy = i; } }
             }
-            Rectangle { }
+            if proxy-names.length > 0: Text {
+                text: selected-proxy >= 0
+                    ? "已手动选择节点，连接时生效"
+                    : "当前：自动优选（点节点可手动选择）";
+                color: #9a9a92;
+                font-size: 14px;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for name[i] in proxy-names: Rectangle {
+                    height: 88px;
+                    Card {
+                        card-bg: i == selected-proxy ? card.mix(accent, 0.18) : card;
+                        height: 76px;
+                        width: parent.width;
+                        HorizontalLayout {
+                            padding: 20px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 4px;
+                                Text { text: name; color: #f2f2ec; font-size: 18px; }
+                                Text {
+                                    text: i < proxy-subtitles.length ? proxy-subtitles[i] : "";
+                                    color: #9a9a92;
+                                    font-size: 13px;
+                                }
+                            }
+                            Rectangle { }
+                            if i == selected-proxy: Text {
+                                text: "当前";
+                                color: accent;
+                                font-size: 14px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => {
+                                selected-proxy = i;
+                                root.proxy-selected(i);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // ---------- 订阅 ----------
@@ -295,53 +355,70 @@ export component MainWindow inherits Window {
             spacing: 12px;
             Card {
                 card-bg: card;
-                height: 110px;
+                height: 96px;
                 VerticalLayout {
                     padding: 20px;
                     spacing: 8px;
-                    Text { text: "示例订阅"; color: #f2f2ec; font-size: 19px; font-weight: 700; }
-                    Text { text: "31 个节点"; color: #9a9a92; font-size: 14px; }
+                    Text {
+                        text: proxy-names.length == 0 ? "暂无节点" : "已导入节点";
+                        color: #f2f2ec;
+                        font-size: 19px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: proxy-names.length == 0
+                            ? "请先导入：粘贴订阅内容、分享链接或节点行"
+                            : "共 " + proxy-names.length + " 个节点（重启自动恢复）";
+                        color: #9a9a92;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
                 }
             }
-            // 导入入口：粘贴订阅链接后导入（骨架，未接导入管线）
+            // 导入入口：粘贴订阅内容 / 分享链接 / 节点行（多行），
+            // 经本地转换解析。裸订阅 URL 不在此抓取，Rust 侧明示。
             Card {
                 card-bg: card;
-                height: 150px;
+                height: 296px;
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
                     Text { text: "导入订阅"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
                     Rectangle {
-                        height: 48px;
+                        height: 112px;
                         border-radius: 14px;
                         background: bg.mix(#ffffff, 0.05);
                         border-width: 1px;
                         border-color: accent.with-alpha(0.35);
-                        HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            if import-url == "": Text {
-                                text: "粘贴订阅链接";
-                                color: #6f6f66;
-                                font-size: 15px;
-                                vertical-alignment: center;
-                            }
-                            TextInput {
-                                text <=> import-url;
-                                color: #f2f2ec;
-                                font-size: 15px;
-                                vertical-alignment: center;
-                                single-line: true;
-                            }
+                        clip: true;
+                        if import-text == "": Text {
+                            x: 14px;
+                            y: 10px;
+                            width: parent.width - 28px;
+                            text: "粘贴订阅内容 / 分享链接 / 节点行（可多行）";
+                            color: #6f6f66;
+                            font-size: 15px;
+                            wrap: word-wrap;
+                        }
+                        TextInput {
+                            x: 14px;
+                            y: 10px;
+                            width: parent.width - 28px;
+                            height: parent.height - 20px;
+                            text <=> import-text;
+                            color: #f2f2ec;
+                            font-size: 15px;
+                            single-line: false;
+                            wrap: word-wrap;
                         }
                     }
                     Rectangle {
                         height: 48px;
                         border-radius: 24px;
-                        background: import-url == "" ? #3a3a34 : accent;
+                        background: import-text == "" ? #3a3a34 : accent;
                         Text {
                             text: "导入";
-                            color: import-url == "" ? #9a9a92 : #14150f;
+                            color: import-text == "" ? #9a9a92 : #14150f;
                             font-size: 16px;
                             font-weight: 700;
                             horizontal-alignment: center;
@@ -349,11 +426,17 @@ export component MainWindow inherits Window {
                         }
                         TouchArea {
                             clicked => {
-                                if (import-url != "") {
-                                    root.import-subscription(import-url);
+                                if (import-text != "") {
+                                    root.import-subscription(import-text);
                                 }
                             }
                         }
+                    }
+                    if import-status != "": Text {
+                        text: import-status;
+                        color: accent;
+                        font-size: 14px;
+                        wrap: word-wrap;
                     }
                 }
             }
@@ -425,7 +508,7 @@ export component MainWindow inherits Window {
                 EntryRow {
                     title: "关于";
                     subtitle: "AngelaNexus · 开源";
-                    value: "";
+                    value: "0.2.0";
                     accent: accent;
                     clicked => { }
                 }
@@ -454,9 +537,11 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 8px;
-                    Text { text: "脚本列表"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
+                    Text { text: "内置托管脚本"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
                     Text {
-                        text: managed-script-on ? "暂无脚本，添加后在此管理" : "开启后可添加覆写脚本";
+                        text: managed-script-on
+                            ? "连接前对生成配置运行覆写脚本；脚本失败则不连接，不回落未变换配置"
+                            : "开启后连接前运行覆写脚本改配置与分流";
                         color: #9a9a92;
                         font-size: 14px;
                         wrap: word-wrap;
@@ -495,7 +580,7 @@ export component MainWindow inherits Window {
                     spacing: 8px;
                     Text { text: "支持格式"; color: #f2f2ec; font-size: 17px; font-weight: 700; }
                     Text {
-                        text: "把其它格式的订阅与节点转成 App 可用格式，转换全在本机完成，不经任何服务器。";
+                        text: "把分享链接、节点行等其它格式转成 App 可用格式，转换全在本机完成，不经任何服务器。关闭时只接受 Clash YAML，其它格式明示拒绝。";
                         color: #9a9a92;
                         font-size: 14px;
                         wrap: word-wrap;

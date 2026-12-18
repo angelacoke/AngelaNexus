@@ -1,0 +1,23 @@
+[package]
+name = "nexus-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Nexus local-conversion import parser: 18 subscription/node formats into the unified node model (mihomo-style proxy maps), pure parsing with explicit diagnostics."
+license = "GPL-3.0-only"
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "nexus_import"
+crate-type = ["rlib"]
+
+[dependencies]
+base64 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde-saphyr = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
