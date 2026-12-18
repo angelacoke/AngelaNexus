@@ -27,3 +27,6 @@ native/ui/target/
 # OS
 .DS_Store
 Thumbs.db
+
+# Decoded at build time from *.otf.base64.txt
+native/ui/fonts/*.otf
