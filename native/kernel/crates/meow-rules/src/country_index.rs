@@ -191,6 +191,18 @@ impl CountryIndex {
         Ok(Self { by_country })
     }
 
+    /// Build directly from per-country range sets (shadow pipeline:
+    /// legacy engine fed from the same GeoIP.dat the Nexus engine
+    /// reads, instead of an MMDB). Keys are uppercased.
+    pub fn from_ranges(by_country: HashMap<String, CountryRanges>) -> Self {
+        Self {
+            by_country: by_country
+                .into_iter()
+                .map(|(k, v)| (k.to_ascii_uppercase(), v))
+                .collect(),
+        }
+    }
+
     /// Look up ranges for a country code. Unknown codes return an empty set
     /// (no panic) — the rule will simply never match, mirroring upstream's
     /// "MMDB has no record" path.

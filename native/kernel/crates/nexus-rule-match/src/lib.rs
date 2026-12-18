@@ -1420,6 +1420,55 @@ fn load_geoip(data_dir: &Path, payload_lower: &str) -> Res<GeoIpMatcher> {
     })
 }
 
+/// Same-source GEO supply for the shadow gate: CIDRs for `code`
+/// from the same GeoIP.dat this engine reads (seek entry, only the
+/// matched entry materialised). `lan` is not a dat entry — callers
+/// handle it as private ranges, mirroring mihomo.
+pub fn geoip_cidrs(
+    data_dir: &Path,
+    code: &str,
+) -> Result<Vec<(std::net::IpAddr, u8)>, String> {
+    let code = code.trim().trim_start_matches('!').to_ascii_lowercase();
+    if code.is_empty() {
+        return Err("geoip: country code could not be empty".into());
+    }
+    let path = geo_file_path(data_dir, "GeoIP.dat", "geoip.dat");
+    let entry = load_geo_entry(&path, &code).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    proto_fields(&entry, |field, _wire, payload_bytes, _v| {
+        if field != 2 {
+            return Ok(());
+        }
+        let mut ip_bytes: &[u8] = b"";
+        let mut prefix: u64 = 0;
+        proto_fields(payload_bytes, |f2, _w2, p2, v2| {
+            match f2 {
+                1 => ip_bytes = p2,
+                2 => prefix = v2,
+                _ => {}
+            }
+            Ok(())
+        })?;
+        let addr = match ip_bytes.len() {
+            4 => std::net::IpAddr::V4(std::net::Ipv4Addr::from(
+                <[u8; 4]>::try_from(ip_bytes).unwrap(),
+            )),
+            16 => std::net::IpAddr::V6(std::net::Ipv6Addr::from(
+                <[u8; 16]>::try_from(ip_bytes).unwrap(),
+            )),
+            n => return err(format!("geoip: invalid IP length {n}")),
+        };
+        let max = if addr.is_ipv4() { 32 } else { 128 };
+        if prefix > max {
+            return err(format!("geoip: prefix {prefix} out of range"));
+        }
+        out.push((addr, prefix as u8));
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
 fn geo_file_path(data_dir: &Path, primary: &str, fallback: &str) -> PathBuf {
     let p = data_dir.join(primary);
     if p.exists() {
