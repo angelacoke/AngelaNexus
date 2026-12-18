@@ -5,6 +5,7 @@ plugins {
 }
 
 import java.util.Base64
+import org.gradle.api.tasks.Copy
 
 // Evidence mode must never alter release packaging/signing. AGP's normal strip
 // task changes AAR bytes even when native sources are identical.
@@ -78,6 +79,9 @@ android {
     }
 
     sourceSets["main"].java.srcDirs("../src/main/kotlin")
+    // Slint 界面与统一内核的 .so 暂存目录（由 stageNexusNativeLibs 拷入，
+    // .so 不入仓，见 src/main/jniLibs/README.md）。
+    sourceSets["main"].jniLibs.srcDirs("src/main/jniLibs")
 
     externalNativeBuild {
         cmake {
@@ -96,6 +100,34 @@ android {
         }
     }
 }
+
+// jniLibs 暂存：从 -PnexusNativeLibsDir=<目录>（或环境变量
+// NEXUS_NATIVE_LIBS_DIR）把 native/ui 产物三件 .so 拷到
+// src/main/jniLibs/arm64-v8a。两者均未给时任务跳过、不报错，
+// 打出的包不含 Slint 界面，MainActivity 走原 Compose 界面。
+val nexusNativeLibsDir = providers.gradleProperty("nexusNativeLibsDir").orNull
+    ?: System.getenv("NEXUS_NATIVE_LIBS_DIR")
+val nexusNativeLibNames = listOf("libangelanexus_ui.so", "libmeow.so", "libc++_shared.so")
+val stageNexusNativeLibs = tasks.register<Copy>("stageNexusNativeLibs") {
+    description = "Stage Slint UI and meow kernel .so files into src/main/jniLibs/arm64-v8a."
+    onlyIf { !nexusNativeLibsDir.isNullOrBlank() }
+    if (!nexusNativeLibsDir.isNullOrBlank()) {
+        val sourceDir = file(nexusNativeLibsDir)
+        doFirst {
+            val missing = nexusNativeLibNames.filter { !sourceDir.resolve(it).isFile }
+            check(missing.isEmpty()) {
+                "nexusNativeLibsDir=$sourceDir 缺少 ${missing.joinToString(", ")}；" +
+                    "三件齐备才暂存，避免打出路由进 NativeActivity 却加载失败的包。"
+            }
+        }
+        from(sourceDir) { include(nexusNativeLibNames) }
+    }
+    into(layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a"))
+}
+tasks.named("assembleDebug") { dependsOn(stageNexusNativeLibs) }
+// 暂存须在合并 jniLibs 之前完成，否则首包可能漏掉刚拷入的 .so。
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
+    .configureEach { dependsOn(stageNexusNativeLibs) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))

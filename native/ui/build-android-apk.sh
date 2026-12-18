@@ -41,6 +41,9 @@ echo "== 构建统一内核 (meow-app minimal, aarch64-linux-android) =="
   --no-default-features --features minimal --target aarch64-linux-android)
 KERNEL="$TARGET_DIR/aarch64-linux-android/release/meow"
 
+# nexus-script 的 rquickjs-sys 对 Android 目标用 bindgen 生成绑定，
+# 必须指 NDK sysroot，否则 libclang 找不到 libc 头。
+export BINDGEN_EXTRA_CLANG_ARGS="${BINDGEN_EXTRA_CLANG_ARGS:---sysroot=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot --target=aarch64-linux-android28}"
 echo "== 构建 Slint 界面 .so =="
 cargo +stable build --release --target aarch64-linux-android
 UI_SO="$TARGET_DIR/aarch64-linux-android/release/libangelanexus_ui.so"
